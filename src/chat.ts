@@ -1,8 +1,9 @@
-// Chat with coin rain. Signed in with live games on, it is the real shared chat (Supabase realtime); otherwise it is simulated.
+// Chat with coin rain. With live games on it is the real shared chat (Supabase realtime for a player; read-only and asked again every few seconds for a
+// visitor who is not signed in, 0033); without a database, or one that does not let visitors watch, it is simulated.
 import { state, credit, logTx, save, emit, on, requireLogin } from './state.js';
-import { isLive, recentChat, sendChat, watchChat, onOnline, chatStatus, reportChat, type ChatRow } from './live.js';
+import { isLive, isWatching, recentChat, sendChat, watchChat, onOnline, chatStatus, reportChat, type ChatRow } from './live.js';
 import { joinRain, rainNow, watchRains } from './events.js';
-import { hasStoredSession } from './backend.js';
+import { backendEnabled } from './backend.js';
 import { randomBot } from './data.js';
 import { shownName } from './feed.js';
 import { $, $$, esc, fmt, avatar, icon, coin, toast, h } from './ui.js';
@@ -174,16 +175,27 @@ export function initChat(root) {
   };
   const stopLiveRain = (): void => { clearInterval(rainTick); clearInterval(rainPoll); stopRains?.(); stopRains = null; rainEl.hidden = true; };
 
+  /** With a database the real chat is about to switch on (for a player, or read-only for a visitor): show a quiet "connecting" line, not the bots,
+   *  and fall back to the simulated room only if it does not come (a database without 0033 does not let visitors watch). */
+  const waitForLive = (): void => {
+    if (simulated) return;
+    box.innerHTML = '<div class="msg msg-sys chat-connecting">Connecting to the live chat…</div>';
+    const el = $('#onlineCount', root); if (el) el.textContent = '…';
+    clearTimeout(fallbackT); fallbackT = setTimeout(startSimulated, 6000);
+  };
+
   // Live games switched on (or off): swap the simulated chat for the real one.
   let stopChat: (() => void) | null = null, stopOnline: (() => void) | null = null;
   const goLive = async (): Promise<void> => {
     stopChat?.(); stopOnline?.(); stopChat = stopOnline = null;
     clearInterval(pinT); const pinBox = $('#chatPin', root); if (pinBox) pinBox.hidden = true;
     stopLiveRain();
-    if (!isLive()) return;
+    if (!isLive()) { if (backendEnabled()) waitForLive(); else startSimulated(); return; }
     clearTimeout(botT); clearInterval(onlineT); clearTimeout(rainT); clearTimeout(fallbackT); simulated = false; rainEl.hidden = true;
     box.innerHTML = '';
-    add('', 'Live chat: these are real players. Everything here is <b>play money</b>.', true);
+    add('', isWatching()
+      ? 'Live chat: these are real players. <a href="#" data-auth-open="login">Log in</a> to chat. Everything here is <b>play money</b>.'
+      : 'Live chat: these are real players. Everything here is <b>play money</b>.', true);
     try { (await recentChat(30)).forEach(addLive); } catch { add('', 'Could not load earlier messages.', true); }
     stopChat = await watchChat(addLive, changeLive).catch(() => null);
     clearInterval(pinT); void drawPin(); pinT = setInterval(() => void drawPin(), 60_000);
@@ -193,10 +205,6 @@ export function initChat(root) {
   };
   on('live', () => { void goLive(); });
   if (isLive()) void goLive();
-  else if (hasStoredSession()) {
-    // A saved sign-in: the real chat is about to switch on. Show a quiet "connecting" line, not the bots, and fall back to the simulated room only if it does not.
-    box.innerHTML = '<div class="msg msg-sys chat-connecting">Connecting to the live chat…</div>';
-    fallbackT = setTimeout(startSimulated, 6000);
-    on('auth', signedIn => { if (!signedIn) startSimulated(); });
-  } else startSimulated();
+  else if (backendEnabled()) waitForLive();
+  else startSimulated();
 }

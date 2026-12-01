@@ -333,6 +333,7 @@ export async function initAuth(): Promise<void> {
   if (first) await useFairFor(cloudId(first.id));
   setSignedIn(!!first, first?.id ?? '');
   if (first) { void initWallet(first.id); void initLive(first.id); void checkSecondStep(); }
+  else void initLive('');                                    // a visitor watches the real rounds, chat and lobbies when the database allows it (0033)
   const ensure = async (): Promise<void> => {
     try {
       // A cloud profile cannot exist without the adult flag (the database refuses it), so a returning player on a new browser is already confirmed.

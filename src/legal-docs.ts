@@ -29,7 +29,7 @@ export const DOCS: Record<string, Doc> = {
         'You may not use Vaultrush if you are self-excluded here or elsewhere, or if you have been told to stay away from gambling content.',
       ]],
       ['3. Your account', [
-        'You can browse without an account. To bet, claim rewards, use chat or join live games you need an account: a browser-only account, or a cloud account using an email address and password, Google, or Steam.',
+        'You can browse without an account, and you then see the live chat, rounds, bets and lobbies as they happen, without taking part. To bet, claim rewards, write in chat or join live games you need an account: a browser-only account, or a cloud account using an email address and password, Google, or Steam.',
         'Give accurate information, keep your login private and tell us if you think someone else has used your account. You are responsible for what happens under it.',
         'One account per person. Creating several accounts to collect free coins, rewards or race prizes is not allowed.',
       ]],
@@ -41,7 +41,7 @@ export const DOCS: Record<string, Doc> = {
         'Results come from a random seed that is committed before play (its hash is shown) and revealed afterwards, so results can be re-checked on the Fairness page. In a browser-only account the seed lives in your browser, so it demonstrates the method and is not an independent referee.',
         'In live battles and coinflips against other players, the database draws the shared result from a secret seed that nobody can see before the game is full. Your browser takes its own stake and pays itself its winnings. Because coins are play money held in your browser, this is a demonstration and not a secure financial system.',
         'Bots may fill empty seats in a battle. Bots play for the house: if a bot wins, the pot is gone.',
-        'Simulated players, chat lines, live bets and drops appear when live play is off. They are demo content and are labelled as such.',
+        'Simulated players, chat lines, live bets and drops appear when live play is off (for example when the database cannot be reached). They are demo content and are labelled as such.',
       ]],
       ['6. Responsible play', [
         'You can set limits, take a break or self-exclude under Account > Responsible Play. Tightening a limit applies at once, loosening it waits 24 hours, and a self-exclusion or cool-off cannot be shortened.',
@@ -60,7 +60,7 @@ export const DOCS: Record<string, Doc> = {
         'We may warn, mute, reset or close accounts that break these rules, and we may remove chat messages.',
       ]],
       ['9. Chat and other content you post', [
-        'You are responsible for what you write. By posting in chat you allow us to display it to other players. Messages are visible to every signed-in player in live chat and are deleted if you delete your account.',
+        'You are responsible for what you write. By posting in chat you allow us to display it on the site. Live chat messages are visible to every visitor of the site, signed in or not, and are deleted if you delete your account.',
       ]],
       ['10. Intellectual property and third-party names', [
         'The Vaultrush software, design and artwork belong to their authors. You may use the site for personal, non-commercial entertainment.',
@@ -120,7 +120,7 @@ export const DOCS: Record<string, Doc> = {
         'We use your data to provide the service you asked for (contract), to keep it secure and fair (legitimate interests), to follow the law (legal obligation) and, where we ask, with your consent. In this demo these grounds are listed for illustration.',
       ]],
       ['7. Who can see your data', [
-        ['Other players see your username, profile picture, chat messages, your name in live battles and coinflips, and your bets and drops in the shared feed. Turn on Anonymous mode (Account > Options) to hide your name in the feed; it cannot hide it in live chat.',
+        ['Other players, and visitors who are not signed in, see your username, profile picture, chat messages, your name in live battles, coinflips and Crash and Double rounds (with your bets there), and your bets and drops in the shared feed. Visitors who are not signed in never receive your account number or e-mail address. Turn on Anonymous mode (Account > Options) to hide your name in the feed; it cannot hide it in live chat.',
           'Service providers act for us: hosting (Vercel), database and authentication (Supabase), sign-in (Google, Steam), fonts (Google Fonts) and, if the operator switches it on, an automation service for operator alerts (n8n), which receives only a player name, a game and amounts, never e-mail addresses. Each applies its own policy.',
           'We may share data if the law requires it or to protect people from harm.']
       ]],

@@ -69,6 +69,7 @@ supabase/
   migrations/0016_ops_events.sql   operator alerts (pg_net to an n8n webhook) and ops_daily_report(); off until switched on; see n8n.md
   migrations/0017_bet_caps.sql   verification only above 10,000 coins: stake caps 10,000 / 25,000 / 50,000 and the live games' limit 50,000; see compliance.md
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
+  migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
   migrations/0032_health_rounds.sql  the health check no longer counts idle rounds as stuck
   migrations/0031_dev_tools.sql      developer tools, feature flags, the migration list as a table; see admin-site.md
   migrations/0030_system.sql         system health, health checks, anonymous error reports; see admin-site.md
@@ -125,6 +126,14 @@ Two layers stop signed-out visitors from acting. Both live in `state.ts` and `au
 2. **Click guard (explains the action).** `guardActions()` in `auth.ts` listens in the capture phase. It only acts on elements that opt in with `data-needs-auth="<kind>"` (`bet`, `battle`, `claim`, `upgrade`, `inventory`, `chat`, `rain`, `seeds`). For those it stops the event, opens the popup with the reason for that kind, and never runs the page's own handler. It also stops the promo and chat forms while signed out. Public tools (Verify, the RTP check, the RNG lab) never carry the attribute, so they keep working. Buttons with `data-auth-open="register|login"` simply open the popup on that tab.
 
 Browsing, filters, tabs and normal links are not guarded.
+
+## Visitors watch the live site (0033)
+
+With a database, a visitor who is not signed in sees the same live site as a player, read-only: the real Crash and Double rounds with everyone's bets, the real chat, the battle and coinflip lobbies, other players' bets and drops in the feed, and the real online count. `initAuth()` calls `initLive('')` when nobody is signed in; `live.ts` then probes `live_ready` without an account and, when the database answers (it does once `0033_public_live.sql` is applied), switches live play on with nobody as "me" (`isWatching()`). Signing in calls `initLive(<id>)` and signing out calls `stopLive()`, which carries on as a visitor; live play stays on in between, and pages redraw because the person changed.
+
+A visitor never reads a table that holds account ids. `live.ts` and `rounds.ts` switch to the `public_*` functions (`public_chat`, `public_lobbies`, `public_live_battle`, `public_round_bets`, `public_current_bets`), which return names only: bets carry no `user_id`, battle seats no `uid`, a coinflip's winner is told as `creator` or `joiner`. Realtime feeds on those tables are replaced by `pollChanges()`, which asks again every few seconds (chat 3 s, bets 1.5 s, lobbies 2.5 s; nothing while the tab is hidden) and reports what is new or changed. The round table itself has no personal data, so visitors read it and its realtime feed directly; `watch_round()` moves a round on for them like `advance_round()` does for players. On the shared channel a visitor listens without being counted as online. Acting still needs an account: the gates above are unchanged.
+
+Without a database, or with one that has not run `0033`, the visitor's probe fails and the site stays simulated (bot chat, local rounds); the chat shows "Connecting to the live chat…" for up to 6 seconds before it falls back.
 
 With the server wallet on, every stake passes `wallet_gate()` in the database (age, self-exclusion, cool-off, max bet, verification-tier cap, wager, loss and play-time limits): that is the single bet gate. In the browser-only fallback a bet passes through `betBlockReason()` in `rg.ts` instead, with the same rules.
 

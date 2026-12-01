@@ -3,7 +3,7 @@
 // pays this browser what the server says its bets are worth, once. Stakes and payouts stay in the browser (play money).
 import { call, getClient } from './backend.js';
 import { state, save, credit, round2, isServerWallet } from './state.js';
-import { liveMe, onReconcile, settleOnce, tellBalance, watchTable } from './live.js';
+import { liveMe, onReconcile, pollChanges, settleOnce, tellBalance, watchTable } from './live.js';
 import { emit } from './state.js';
 import { pushBet } from './feed.js';
 import { fmt, toast } from './ui.js';
@@ -13,7 +13,8 @@ export interface Round {
   finished_at: string | null; server_hash: string; result: { point?: number; n?: number } | null;
 }
 export interface RoundBet {
-  id: number; round_id: number; user_id: string; display_name: string; lane: string; amount: number; auto_cashout: number | null;
+  // user_id is null in what a visitor reads (0033)
+  id: number; round_id: number; user_id: string | null; display_name: string; lane: string; amount: number; auto_cashout: number | null;
   riding: number; locked: number; cashouts: number[]; done: boolean;
 }
 export interface CashoutResult { mult: number; take: number; got: number; riding: number; locked: number; done: boolean; bet: RoundBet }
@@ -35,7 +36,7 @@ export const liveElapsed = (now: number, confirmed: number, start: number): numb
 /** Do whatever is due on the server (open, start or finish a round) and return the current round. Safe to call as often as needed. */
 export async function advanceRound(game: 'crash' | 'double'): Promise<Round> {
   const t0 = Date.now();
-  const r = await call<{ round: Round; now: string }>('advance_round', { p_game: game });
+  const r = await call<{ round: Round; now: string }>(liveMe() ? 'advance_round' : 'watch_round', { p_game: game });     // a visitor moves rounds on too (0033)
   offset = Date.parse(r.now) - (t0 + Date.now()) / 2;       // assume the reply took the same time each way
   confirmedAt = Math.max(confirmedAt, Date.parse(r.now));
   return r.round;
@@ -49,6 +50,7 @@ export const crashCashout = (round: number, frac: number) => call<CashoutResult 
 export const doubleBet = (round: number, lane: string, amount: number) => call<RoundBet & { balance?: number }>('double_place_bet', { p_round: round, p_lane: lane, p_amount: amount, p_anon: anon() }).then(tellBalance);
 
 export async function roundBets(roundId: number): Promise<RoundBet[]> {
+  if (!liveMe()) return ((await call<RoundBet[]>('public_round_bets', { p_round: roundId })) ?? []).map(norm);     // a visitor: no account ids (user_id is null)
   const { data } = await (await getClient()).from('round_bets').select('*').eq('round_id', roundId).order('id');
   return ((data as RoundBet[] | null) ?? []).map(norm);
 }
@@ -70,7 +72,18 @@ export const normBet = norm;
 
 type Change<T> = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: T) => void;
 export const watchRounds = (cb: Change<Round>): Promise<() => void> => watchTable<Round>('game_rounds', cb);
-export const watchRoundBets = (cb: Change<RoundBet>): Promise<() => void> => watchTable<RoundBet>('round_bets', (ev, row) => cb(ev, norm(row)));
+/** A visitor asks for the bets of each game's latest round this often, instead of a realtime feed. */
+export const BET_POLL_MS = 1500;
+export const watchRoundBets = (cb: Change<RoundBet>): Promise<() => void> => {
+  if (liveMe()) return watchTable<RoundBet>('round_bets', (ev, row) => cb(ev, norm(row)));
+  let current = new Set<number>();
+  return Promise.resolve(pollChanges(async () => {
+    const r = await call<{ rounds: number[]; bets: RoundBet[] }>('public_current_bets');
+    current = new Set((r?.rounds ?? []).map(Number));
+    return (r?.bets ?? []).map(norm);
+  }, b => b.id, b => `${b.amount}|${b.riding}|${b.locked}|${b.done}|${b.cashouts.join(',')}`, cb, BET_POLL_MS,
+  b => current.has(b.round_id)));                                     // a bet missing from a round that is still current was cancelled; older rounds simply moved on
+};
 
 // ---- paying this browser what the server says it is owed ----------------------------------------------------------------------
 /** Credit whatever the server says a bet has won that this browser has not been paid yet. Idempotent: a repeat or a stale row pays nothing. */

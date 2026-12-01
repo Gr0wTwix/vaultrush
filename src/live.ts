@@ -1,6 +1,7 @@
 // Live multiplayer client: shared lobbies for case battles and coinflip, realtime chat and the shared bet feed.
-// It only runs for a signed-in cloud player whose Supabase project has supabase/migrations/0002_live.sql applied.
-// Everywhere else the site keeps its simulated opponents, so nothing here is required for the demo to work.
+// It runs for a signed-in cloud player whose Supabase project has supabase/migrations/0002_live.sql applied, and, read-only, for a visitor who is not
+// signed in once 0033_public_live.sql is applied: the visitor watches the same rounds, chat and lobbies through functions that leave out every account id,
+// asked again every few seconds instead of a realtime feed. Everywhere else the site keeps its simulated opponents, so nothing here is required for the demo.
 //
 // Trust model (play money): the server seats players and draws the shared random result from a secret seed. Stakes are not held
 // by the server: each browser takes its own stake and pays itself out, once per game (state.liveSettled remembers which).
@@ -21,39 +22,45 @@ export interface LiveFlip extends WithBalance {
 }
 
 // ---- are live games switched on? -----------------------------------------------------------------------------------
-let me = '';                                           // the signed-in player's user id
+let me = '';                                           // the signed-in player's user id ('' for a visitor)
 let live = false;
 export const liveMe = (): string => me;
-/** True when this browser should use real lobbies instead of the simulated ones. */
+/** True when this browser shows the real lobbies, rounds and chat instead of the simulated ones (a visitor only watches them). */
 export const isLive = (): boolean => live;
+/** True for a visitor who is not signed in but watches the real site (0033): everything is shown, nothing can be done. */
+export const isWatching = (): boolean => live && !me;
 let roundsAvailable = false;                            // migration 0005 (shared Crash and Double rounds) is applied
 /** True when Crash and Double should use the server's shared rounds. */
 export const roundsOn = (): boolean => live && roundsAvailable;
 
-/** Called by the sign-in code. Probes the server once; emits 'live' when the answer changes so pages redraw. */
-let probing: Promise<void> | null = null, probedFor = '';
+/** Called by the sign-in code with the player's id, or with '' for a visitor. Probes the server once; emits 'live' when the answer or the person changes
+ *  so pages redraw. A visitor's probe fails until 0033 is applied, and the site stays simulated. */
+let probing: Promise<void> | null = null, probedFor: string | null = null;
 export function initLive(userId: string): Promise<void> {
   if (probing && probedFor === userId) return probing;          // sign-in events can arrive twice
   probedFor = userId;
+  if (presence && presenceFor !== userId) dropPresence();     // a visitor who signs in (or the reverse) joins the shared channel again as who they are now
+  const was = me;
   probing = (async () => {
     me = userId;
     let ok = false;
-    if (userId && backendEnabled()) { try { ok = (await call<boolean>('live_ready')) === true; } catch { ok = false; } }
+    if (backendEnabled()) { try { ok = (await call<boolean>('live_ready')) === true; } catch { ok = false; } }
     let rounds = false;
     if (ok) { try { rounds = (await call<boolean>('rounds_ready')) === true; } catch { rounds = false; } }
-    const changed = ok !== live || rounds !== roundsAvailable;
+    if (probedFor !== userId) return;                           // signed in or out meanwhile: the newer probe decides
+    const changed = ok !== live || rounds !== roundsAvailable || (ok && was !== userId);
     live = ok; roundsAvailable = rounds;
     if (changed) emit('live', ok);
-    void syncClaims().then(() => { if (claimsOn) emit('state', state); });
-    if (ok) { void startPresence(); await reconcileAll(); }
+    if (userId) void syncClaims().then(() => { if (claimsOn) emit('state', state); });
+    if (ok) { void startPresence(); if (userId) await reconcileAll(); }
   })();
   return probing;
 }
+/** Signed out: forget the player and carry on as a visitor (who watches the real site when the database allows it). */
 export function stopLive(): void {
-  me = ''; claimsOn = false; roundsAvailable = false; probing = null; probedFor = '';
-  if (live) { live = false; emit('live', false); }
-  const ch = presence; presence = null;
-  if (ch) void getClient().then(c => c.removeChannel(ch)).catch(() => {});
+  claimsOn = false;
+  dropPresence();
+  void initLive('');
 }
 
 // ---- settled games ------------------------------------------------------------------------------------------------
@@ -109,6 +116,41 @@ export async function reconcileAll(): Promise<void> { for (const fn of reconcile
 type Change<T> = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: T) => void;
 /** Subscribe to every change of a table (row-level security still decides what this player may see). */
 export const watchTable = <T>(table: string, cb: Change<T>): Promise<() => void> => watch<T>(table, cb);
+
+/**
+ * A visitor's stand-in for a realtime feed: ask again every few seconds and report what is new or changed since the last answer. The first answer only
+ * sets the starting point (the page has just loaded the same rows itself). `gone` decides whether a row that has disappeared is reported as deleted.
+ * Nothing is asked while the tab is hidden.
+ */
+export function pollChanges<T>(load: () => Promise<T[]>, key: (r: T) => string | number, sig: (r: T) => string, cb: Change<T>, ms: number,
+  gone?: (r: T) => boolean): () => void {
+  let seen: Map<string | number, { s: string; r: T }> | null = null, stopped = false, t: ReturnType<typeof setTimeout> | undefined;
+  const step = async (): Promise<void> => {
+    if (stopped) return;
+    if (typeof document === 'undefined' || !document.hidden) {
+      try {
+        const rows = await load();
+        if (stopped) return;
+        const next = new Map(rows.map(r => [key(r), { s: sig(r), r }] as const));
+        if (seen) {
+          for (const [k, v] of next) { const old = seen.get(k); if (!old) cb('INSERT', v.r); else if (old.s !== v.s) cb('UPDATE', v.r); }
+          if (gone) for (const [k, v] of seen) if (!next.has(k) && gone(v.r)) cb('DELETE', v.r);
+        }
+        seen = next;
+      } catch { /* asked again next time */ }
+    }
+    if (!stopped) t = setTimeout(() => void step(), ms);
+  };
+  void step();
+  return () => { stopped = true; clearTimeout(t); };
+}
+
+// ---- what a visitor reads (0033): the same rows without account ids ---------------------------------------------------------
+interface PublicLobbies { battles: LiveBattle[]; flips: LiveFlip[] }
+const publicLobbies = (): Promise<PublicLobbies> => call<PublicLobbies>('public_lobbies').then(l => ({ battles: l?.battles ?? [], flips: l?.flips ?? [] }));
+const LOBBY_POLL_MS = 2500;
+const battleSig = (b: LiveBattle): string => `${b.status}|${JSON.stringify(b.seats)}|${b.outcome ? 1 : 0}`;
+const flipSig = (f: LiveFlip): string => `${f.status}|${f.joiner_name ?? ''}|${f.result ?? ''}`;
 async function watch<T>(table: string, cb: Change<T>): Promise<() => void> {
   const c = await getClient();
   const ch = c.channel(`live-${table}-${Math.random().toString(36).slice(2, 8)}`)
@@ -126,15 +168,18 @@ export const joinLiveBattle = (id: string, seat: number | null = null) => call<L
 export const callLiveBot = (id: string, seat: number, name: string) => call<LiveBattle>('call_live_bot', { p_id: id, p_seat: seat, p_name: name });
 export const leaveLiveBattle = (id: string) => call<LiveBattle>('leave_live_battle', { p_id: id }).then(tellBalance);
 export async function getLiveBattle(id: string): Promise<LiveBattle | null> {
+  if (!me) return (await call<LiveBattle | null>('public_live_battle', { p_id: id })) ?? null;
   const { data } = await (await getClient()).from('live_battles').select('*').eq('id', id).maybeSingle();
   return (data as LiveBattle | null) ?? null;
 }
 export async function openLiveBattles(): Promise<LiveBattle[]> {
+  if (!me) return (await publicLobbies()).battles.filter(b => b.status === 'waiting');
   const { data } = await (await getClient()).from('live_battles').select('*').eq('status', 'waiting').gt('created_at', SINCE()).order('created_at', { ascending: false }).limit(50);
   return (data as LiveBattle[] | null) ?? [];
 }
 /** My battles that are not settled yet (waiting, running or cancelled in the last week). */
 export async function myLiveBattles(): Promise<LiveBattle[]> {
+  if (!me) return [];
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data } = await (await getClient()).from('live_battles').select('*').contains('player_ids', [me]).gt('created_at', since).order('created_at', { ascending: false }).limit(60);
   return (data as LiveBattle[] | null) ?? [];
@@ -143,7 +188,8 @@ export async function liveBattleSeed(id: string): Promise<string | null> {
   const { data } = await (await getClient()).from('live_battle_seeds').select('server_seed').eq('battle_id', id).maybeSingle();
   return (data as { server_seed?: string } | null)?.server_seed ?? null;
 }
-export const watchBattles = (cb: Change<LiveBattle>): Promise<() => void> => watch<LiveBattle>('live_battles', cb);
+export const watchBattles = (cb: Change<LiveBattle>): Promise<() => void> =>
+  me ? watch<LiveBattle>('live_battles', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).battles, b => b.id, battleSig, cb, LOBBY_POLL_MS));
 
 // ---- coinflip -----------------------------------------------------------------------------------------------------
 export const createLiveFlip = (side: string, amount: number) => call<LiveFlip>('create_live_coinflip', { p_side: side, p_amount: amount }).then(tellBalance);
@@ -152,10 +198,12 @@ export const cancelLiveFlip = (id: number) => call<LiveFlip>('cancel_live_coinfl
 /** The creator fills the other seat with a house bot; if the bot's side wins, nobody is paid. */
 export const callLiveFlipBot = (id: number, name: string) => call<LiveFlip>('call_live_coinflip_bot', { p_id: id, p_name: name });
 export async function openLiveFlips(): Promise<LiveFlip[]> {
+  if (!me) return (await publicLobbies()).flips.filter(f => f.status === 'waiting');
   const { data } = await (await getClient()).from('live_coinflips').select('*').eq('status', 'waiting').gt('created_at', SINCE()).order('created_at', { ascending: false }).limit(50);
   return (data as LiveFlip[] | null) ?? [];
 }
 export async function myLiveFlips(): Promise<LiveFlip[]> {
+  if (!me) return [];
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { data } = await (await getClient()).from('live_coinflips').select('*').or(`creator.eq.${me},joiner.eq.${me}`).gt('created_at', since).order('id', { ascending: false }).limit(60);
   return (data as LiveFlip[] | null) ?? [];
@@ -164,12 +212,14 @@ export async function liveFlipSeed(id: number): Promise<string | null> {
   const { data } = await (await getClient()).from('live_coinflip_seeds').select('server_seed').eq('flip_id', id).maybeSingle();
   return (data as { server_seed?: string } | null)?.server_seed ?? null;
 }
-export const watchFlips = (cb: Change<LiveFlip>): Promise<() => void> => watch<LiveFlip>('live_coinflips', cb);
+export const watchFlips = (cb: Change<LiveFlip>): Promise<() => void> =>
+  me ? watch<LiveFlip>('live_coinflips', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).flips, f => f.id, flipSig, cb, LOBBY_POLL_MS));
 
 // ---- chat ---------------------------------------------------------------------------------------------------------
 /** is_staff and removed_at exist once migration 0021 has run; before that they are simply missing. */
 export interface ChatRow { id: number; display_name: string; body: string; created_at: string; is_staff?: boolean; removed_at?: string | null }
 export async function recentChat(limit = 30): Promise<ChatRow[]> {
+  if (!me) return (await call<ChatRow[]>('public_chat', { p_limit: limit })) ?? [];      // a visitor: oldest first, without account ids
   const c = await getClient();
   const first = await c.from('chat_messages').select('id, display_name, body, created_at, is_staff, removed_at').order('id', { ascending: false }).limit(limit);
   let data = first.data as ChatRow[] | null;
@@ -185,7 +235,10 @@ export async function sendChat(body: string): Promise<void> {
   if (error) throw new Error(explain(error));                           // e.g. chat_too_fast (0020) becomes a readable sentence
 }
 /** New messages, and changes to existing ones (a moderator removing a message). */
+export const CHAT_POLL_MS = 3000;
 export const watchChat = async (cb: (m: ChatRow) => void, onChange?: (m: ChatRow) => void): Promise<() => void> => {
+  if (!me) return pollChanges(() => call<ChatRow[]>('public_chat', { p_limit: 30 }).then(r => r ?? []), m => m.id, m => (m.removed_at ? 'removed' : ''),
+    (ev, m) => { if (ev === 'INSERT') cb(m); else if (ev === 'UPDATE') onChange?.(m); }, CHAT_POLL_MS);
   const c = await getClient();
   const ch = c.channel(`live-chat-${Math.random().toString(36).slice(2, 8)}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p: any) => cb(p.new as ChatRow))
@@ -204,22 +257,29 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 
 /** Other players' bets and drops arrive here. Everything is validated: the sender is another browser, not a trusted server. */
 export function listenFeed(bet: (b: FeedBet) => void, drop: (d: FeedDrop) => void): void { onBet = bet; onDrop = drop; }
-export function shareBet(b: FeedBet): void { if (live && presence) void presence.send({ type: 'broadcast', event: 'bet', payload: b }); }
-export function shareDrop(d: FeedDrop): void { if (live && presence) void presence.send({ type: 'broadcast', event: 'drop', payload: d }); }
+export function shareBet(b: FeedBet): void { if (live && me && presence) void presence.send({ type: 'broadcast', event: 'bet', payload: b }); }
+export function shareDrop(d: FeedDrop): void { if (live && me && presence) void presence.send({ type: 'broadcast', event: 'drop', payload: d }); }
 const onlineListeners = new Set<(n: number) => void>();
 export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListeners.add(fn); return () => onlineListeners.delete(fn); };
 
-let joining: Promise<void> | null = null;
+let joining: Promise<void> | null = null, presenceFor: string | null = null;
 /** Joins the shared channel once per page: two quick calls must not open it twice (a second copy would hear this page's own messages). */
 function startPresence(): Promise<void> {
   if (presence) return Promise.resolve();
   joining ??= joinPresence().finally(() => { joining = null; });
   return joining;
 }
+function dropPresence(): void {
+  const ch = presence; presence = null; presenceFor = null;
+  if (ch) void getClient().then(c => c.removeChannel(ch)).catch(() => {});
+}
+/** A player is counted as online; a visitor only listens (bets, drops and the online count) and is not counted. */
 async function joinPresence(): Promise<void> {
   const c = await getClient();
-  if (presence || !me) return;                                         // joined meanwhile, or signed out while waiting
-  presence = c.channel('vaultrush-live', { config: { broadcast: { self: false }, presence: { key: me } } })
+  const who = me;
+  if (presence || !live || probedFor !== who) return;                // joined meanwhile, or signed in or out while waiting
+  presenceFor = who;
+  const ch = c.channel('vaultrush-live', { config: { broadcast: { self: false }, presence: { key: who || `visitor-${Math.random().toString(36).slice(2, 10)}` } } })
     .on('broadcast', { event: 'bet' }, ({ payload }: any) => {
       const game = str(payload?.game, 20), user = str(payload?.user, 20);
       if (user && GAMES.has(game)) onBet?.({ user, game, amount: num(payload.amount), multi: num(payload.multi), payout: num(payload.payout) });
@@ -228,6 +288,7 @@ async function joinPresence(): Promise<void> {
       const user = str(payload?.user, 20), itemId = str(payload?.itemId, 40);
       if (user && itemId) onDrop?.({ user, itemId, source: str(payload.source, 40) });
     })
-    .on('presence', { event: 'sync' }, () => { const n = Object.keys(presence.presenceState()).length; onlineListeners.forEach(f => f(n)); })
-    .subscribe((status: string) => { if (status === 'SUBSCRIBED') void presence.track({ at: Date.now() }); });
+    .on('presence', { event: 'sync' }, () => { const n = Object.keys(ch.presenceState()).length; onlineListeners.forEach(f => f(n)); });
+  presence = ch;
+  ch.subscribe((status: string) => { if (status === 'SUBSCRIBED' && who && presence === ch) void ch.track({ at: Date.now() }); });
 }
