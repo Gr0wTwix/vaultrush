@@ -177,6 +177,24 @@ export interface SystemInfo {
   can_manage: boolean;
 }
 
+/** Step G part 3 (migration 0031): developer and test tools. */
+export interface DevInfo { environment: 'production' | 'test'; cases: { id: string; name: string; price: number }[] }
+export interface FeatureFlag { key: string; description: string; audience: 'nobody' | 'staff' | 'listed' | 'everyone'; players: { id: string; name: string }[]; updated_at: string; updated_by: string | null }
+export interface ViewAs {
+  player: { id: string; name: string; joined: string; closed: boolean; level: number; terms_version: string | null; terms_current: string; must_accept: boolean; staff_role: string | null };
+  wallet: { balance: number; wagered: number; won: number } | null;
+  controls: Record<string, unknown> | null;
+  pending_limits: { key: string; value: number | null; effective_at: string }[];
+  rewards: Record<string, unknown> | null;
+  items: { count: number; value: number; best: { item: string; name: string; value: number }[] };
+  bets: { id: number; game: string; amount: number; payout: number; at: string }[];
+  seeds: { status: string; server_hash: string; client_seed: string; nonce: number }[];
+  flags: { kind: string; until: string | null }[];
+  open_games: { battles: number; coinflips: number; mines: number };
+  feature_flags: string[];
+}
+export interface SimResult { game: string; n: number; return: number; expected: number; std_error: number; hit_rate: number; best: number }
+
 export interface AdminApi {
   configured(): boolean;
   steamAvailable(): boolean;
@@ -292,6 +310,14 @@ export interface AdminApi {
   system(): Promise<SystemInfo>;
   healthCheck(): Promise<{ id: number; ok: boolean; results: HealthResult[] }>;
   errorsClear(reason: string): Promise<{ removed: number }>;
+  devInfo(): Promise<DevInfo>;
+  flags(): Promise<FeatureFlag[]>;
+  flagSave(key: string, description: string, audience: string, players: string[], reason: string): Promise<FeatureFlag[]>;
+  flagDelete(key: string, reason: string): Promise<FeatureFlag[]>;
+  viewAs(user: string): Promise<ViewAs>;
+  devCalc(game: string, seed: string, id: number | null, client: string | null, nonce: number | null, params: Record<string, unknown>): Promise<Record<string, unknown>>;
+  devSimulate(game: string, n: number, params: Record<string, unknown>): Promise<SimResult>;
+  roundSkip(game: string, seconds: number): Promise<{ id: number; status: string }>;
 }
 
 export const realApi: AdminApi = {
@@ -417,6 +443,14 @@ export const realApi: AdminApi = {
   system: () => call<SystemInfo>('admin_system'),
   healthCheck: () => call('admin_health_check'),
   errorsClear: reason => call('admin_errors_clear', { p_reason: reason }),
+  devInfo: () => call<DevInfo>('admin_dev_info'),
+  flags: () => call<FeatureFlag[]>('admin_flags'),
+  flagSave: (key, description, audience, players, reason) => call<FeatureFlag[]>('admin_flag_save', { p_key: key, p_description: description, p_audience: audience, p_players: players, p_reason: reason }),
+  flagDelete: (key, reason) => call<FeatureFlag[]>('admin_flag_delete', { p_key: key, p_reason: reason }),
+  viewAs: user => call<ViewAs>('admin_view_as', { p_user: user }),
+  devCalc: (game, seed, id, client, nonce, params) => call('admin_dev_calc', { p_game: game, p_seed: seed, p_id: id, p_client: client, p_nonce: nonce, p_params: params }),
+  devSimulate: (game, n, params) => call<SimResult>('admin_dev_simulate', { p_game: game, p_n: n, p_params: params }),
+  roundSkip: (game, seconds) => call('admin_dev_round_skip', { p_game: game, p_seconds: seconds }),
 };
 
 /** What to tell a person when an admin call fails (the database raises short codes). */
@@ -443,7 +477,7 @@ export const ADMIN_ERRORS: Record<string, string> = {
   staff_account: 'Staff accounts cannot be closed here. Remove the staff role first.', confirm_mismatch: "Type the player's current name exactly to confirm.",
   message_not_found: 'That message no longer exists or was already removed.', battle_not_found: 'That battle no longer exists.', flip_not_found: 'That coinflip no longer exists.',
   already_started: 'That game has already started, so it cannot be cancelled.', flip_not_open: 'That coinflip is no longer waiting, so it cannot be cancelled.',
-  round_not_finished: 'Only a finished round can be checked.', invalid_game: 'Unknown game.',
+  round_not_finished: 'Only a finished round can be checked.', invalid_game: 'That game or setting is not available here.',
   case_not_found: 'That case does not exist.', case_changed: 'Someone saved this case after you opened it. Open it again to see their version, then make your change.',
   case_in_use: 'A battle that is waiting for players uses this case. Its price cannot change and it cannot be switched off until that battle starts or is cancelled (see Live rooms).',
   invalid_case_id: 'The case id is 2 to 30 lower-case letters, numbers or dashes (for example summer-drop). It cannot be changed later.',
@@ -459,7 +493,10 @@ export const ADMIN_ERRORS: Record<string, string> = {
   race_not_found: 'That race does not exist.', race_closed: 'That race has ended or was paid or cancelled, so it cannot change.', race_not_ended: 'Prizes can be paid once the race has ended (and only once).',
   rain_active: 'A coin rain is already running. Wait for it to end or cancel it.', rain_closed: 'That coin rain has already ended.',
   giveaway_not_found: 'That giveaway does not exist.', giveaway_not_ended: 'A giveaway can be drawn once its entries have closed (and only once).', giveaway_closed: 'That giveaway was already drawn.',
-  invalid_key: 'That page does not exist.', invalid_legal: 'The text is not complete: every section needs a heading and some text, and the title 2 to 120 characters.',
+  invalid_key: 'That page does not exist.',
+  invalid_flag: 'Use 2 to 40 lower-case letters, numbers or _ for the flag name (starting with a letter), and pick who sees it.', flag_not_found: 'That flag no longer exists.',
+  invalid_seed: 'Fill in the seed, and the round id (Crash, Double, Coinflip) or the client seed and nonce (Cases, Plinko).',
+  invalid_target: 'The cash-out target must be between 1.01 and 1000.', production_only_off: 'This only works in a test project, never on the live site.', round_not_found: 'There is no round in progress for that game.', invalid_legal: 'The text is not complete: every section needs a heading and some text, and the title 2 to 120 characters.',
   invalid_version: 'Use 1 to 20 letters, numbers, dots, dashes or underscores for the version, for example 2026-12-01.', legal_not_found: 'That version of the page does not exist.',
   request_not_found: 'That request does not exist.', invalid_request: 'Pick answered or declined and write the answer (at most 1,000 characters).',
   invalid_code_format: 'A code is 3 to 20 letters, numbers, - or _ (it is saved in capitals).', invalid_dates: 'The end must be after the start and in the future; the start at most 90 days ahead.',

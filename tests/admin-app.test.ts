@@ -1,7 +1,7 @@
 // The admin site against a fake API: every sign-in step, the panel for different roles, and the pages (staff, permissions, audit, explorer).
 // The rules themselves are tested in admin-db.test.ts; here we check that the screens show the right step and call the right functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminGiveaway, AdminRace, AdminRain, Analytics, SystemInfo, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, Analytics, SystemInfo, FeatureFlag, ViewAs, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
 import type { AdjustResult, Admin, AdminApi, AuditRow, BetRow, CatCase, CatCaseFull, CatItem, CatSave, ChatMsg, ChatSettings, Controls, Dashboard, FlipRoom, LedgerRow, Matrix, PlayerProfile, PlayerRow, QueryResult, RoundRow, Status, WalletFound, WalletOverview, WalletTotals } from '../src/admin/api.js';
 import { boot, type AdminApp } from '../src/admin/app.js';
 
@@ -129,6 +129,11 @@ const SYS: SystemInfo = { now: '2026-12-01T12:00:00Z', postgres: '17.4', db_byte
   errors: { day: 2, week: 5, top: [{ message: 'TypeError: <x> is undefined', source: '/assets/index-A.js:1:2', count: 4, last: '2026-12-01T11:00:00Z', routes: ['#/crash'], signed_in: 1 }] },
   checks: [{ id: 3, at: '2026-12-01T10:00:00Z', by: 'Mirage', ok: false, results: [{ key: 'ledger', label: 'Each balance matches its last ledger entry', level: 'fail', detail: '1 wallet(s) differ, for example Nova <n>.' }] }],
   can_manage: true };
+const FLAGS: FeatureFlag[] = [{ key: 'new_lobby', description: 'The new <lobby>', audience: 'listed', players: [{ id: 'p1', name: 'Nova' }], updated_at: '2026-12-01T10:00:00Z', updated_by: 'Mirage' }];
+const VIEW: ViewAs = { player: { id: 'p1', name: 'Nova <v>', joined: '2026-11-18T10:00:00Z', closed: false, level: 12, terms_version: '2026-11-21', terms_current: '2026-12-01', must_accept: true, staff_role: null },
+  wallet: { balance: 321.5, wagered: 900, won: 800 }, controls: { kyc_tier: 1, max_bet: 50, loss_daily: null }, pending_limits: [], rewards: { calendar_streak: 3 },
+  items: { count: 2, value: 99, best: [{ item: 'x', name: 'AK-47 | Redline', value: 60 }] }, bets: [{ id: 9, game: 'plinko', amount: 5, payout: 10, at: '2026-12-01T09:00:00Z' }],
+  seeds: [{ status: 'active', server_hash: 'a'.repeat(64), client_seed: 'abc', nonce: 4 }], flags: [{ kind: 'mute', until: null }], open_games: { battles: 1, coinflips: 0, mines: 0 }, feature_flags: ['new_lobby'] };
 const CAT_ITEMS: CatItem[] = [{ id: 'c', name: 'AWP | Asiimov', rarity: 'covert', value: 50 }];
 const unlocked = (o: Partial<Status> = {}): Status => ({ is_admin: true, role: 'owner', label: 'Owner', rank: 100, mfa: true, password_set: true, unlocked: true, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), ...o });
 
@@ -254,6 +259,14 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     termsSet: rec('termsSet', async (version: string, reaccept: boolean) => ({ version, reaccept, updated_at: '2026-12-01T10:00:00Z', updated_by: 'Mirage' })),
     privacyRequests: rec('privacyRequests', async () => PRIVACY_Q),
     system: rec('system', async () => SYS),
+    devInfo: rec('devInfo', async () => ({ environment: 'production' as const, cases: [{ id: 'starter', name: 'Starter Crate', price: 0.52 }] })),
+    flags: rec('flags', async () => FLAGS),
+    flagSave: rec('flagSave', async () => FLAGS),
+    flagDelete: rec('flagDelete', async () => []),
+    viewAs: rec('viewAs', async () => VIEW),
+    devCalc: rec('devCalc', async () => ({ point: 2.15 })),
+    devSimulate: rec('devSimulate', async (game: string, n: number) => ({ game, n, return: 0.965, expected: 0.97, std_error: 0.01, hit_rate: 0.48, best: 2 })),
+    roundSkip: rec('roundSkip', async () => ({ id: 5, status: 'running' })),
     healthCheck: rec('healthCheck', async () => ({ id: 4, ok: true, results: [] })),
     errorsClear: rec('errorsClear', async () => ({ removed: 5 })),
     privacyDecide: rec('privacyDecide', async (id: number, status: string) => ({ id, status })),
@@ -1284,5 +1297,61 @@ describe('step G part 2: system health', () => {
     await start(fake({ perms: [...OWNER_PERMS, 'system.view'] }, { system: async () => ({ ...SYS, can_manage: false }) })); await goto('system', '#sysCheck');
     expect(q<HTMLButtonElement>('#sysCheck').disabled).toBe(true);
     expect(root.querySelector('#sysClear')).toBeNull();
+  });
+});
+
+describe('step G part 3: developer tools', () => {
+  const G3 = [...OWNER_PERMS, 'dev.tools'];
+
+  it('production: says so, and moving a round forward is off', async () => {
+    await start(fake({ perms: G3 })); await goto('dev', '#vForm');
+    expect(q('#page').textContent).toContain('production');
+    expect(q<HTMLButtonElement>('#tForm button').disabled).toBe(true);
+  });
+
+  it('view as player: shows what the account holds, escaped, read-only', async () => {
+    const f = fake({ perms: G3 }); await start(f); await goto('dev', '#vForm');
+    q<HTMLInputElement>('#vId').value = ' p1 '; q<HTMLFormElement>('#vForm').dispatchEvent(new Event('submit'));
+    await wait(() => expect(q('#vBody').textContent).toContain('Nova <v>'));
+    expect(f.calls['viewAs']).toEqual([['p1']]);
+    expect(q('#vBody').textContent).toContain('must accept 2026-12-01');
+    expect(q('#vBody').textContent).toContain('321.50');
+    expect(q('#vBody').innerHTML).not.toContain('<v>');
+    expect(root.querySelectorAll('#vBody button')).toHaveLength(0);
+  });
+
+  it('feature flags: listed with their players; saving sends the names and a reason; deleting asks first', async () => {
+    const f = fake({ perms: G3 }); await start(f); await goto('dev', '#fForm');
+    expect(q('#fList').textContent).toContain('named players: Nova');
+    expect(q('#fList').textContent).toContain('The new <lobby>');
+    q('[data-edit="new_lobby"]').click();
+    expect(q<HTMLInputElement>('#fPlayers').value).toBe('Nova');
+    q<HTMLInputElement>('#fPlayers').value = 'Nova, Orion '; q<HTMLFormElement>('#fForm').dispatchEvent(new Event('submit'));
+    await answerReason('two testers');
+    await wait(() => expect(f.calls['flagSave']).toEqual([['new_lobby', 'The new <lobby>', 'listed', ['Nova', 'Orion'], 'two testers']]));
+    q('[data-del="new_lobby"]').click(); await answerReason('shipped');
+    await wait(() => expect(f.calls['flagDelete']).toEqual([['new_lobby', 'shipped']]));
+  });
+
+  it('seed calculator and simulator send the right settings and show the comparison', async () => {
+    const f = fake({ perms: G3 }); await start(f); await goto('dev', '#cForm');
+    q<HTMLSelectElement>('#cGame').value = 'cases'; q<HTMLInputElement>('#cSeed').value = 'seed1'; q<HTMLInputElement>('#cClient').value = 'cl'; q<HTMLInputElement>('#cNonce').value = '3';
+    q<HTMLFormElement>('#cForm').dispatchEvent(new Event('submit'));
+    await wait(() => expect(f.calls['devCalc']).toEqual([['cases', 'seed1', null, 'cl', 3, { case: 'starter' }]]));
+    await wait(() => expect(q('#cOut').textContent).toContain('2.15'));
+    q<HTMLSelectElement>('#sGame').value = 'double'; q<HTMLSelectElement>('#sLane').value = 'green'; q<HTMLInputElement>('#sN').value = '2000';
+    q<HTMLFormElement>('#sForm').dispatchEvent(new Event('submit'));
+    await wait(() => expect(f.calls['devSimulate']).toEqual([['double', 2000, { lane: 'green' }]]));
+    await wait(() => expect(q('#sOut').textContent).toContain('96.50%'));
+    expect(q('#sOut').textContent).toContain('0.5 standard errors apart');
+  });
+
+  it('test project: moving a round forward is on; the page is hidden without dev.tools', async () => {
+    const f = fake({ perms: G3 }, { devInfo: async () => ({ environment: 'test', cases: [] }) }); await start(f); await goto('dev', '#tForm');
+    expect(q<HTMLButtonElement>('#tForm button').disabled).toBe(false);
+    q<HTMLFormElement>('#tForm').dispatchEvent(new Event('submit'));
+    await wait(() => expect(f.calls['roundSkip']).toEqual([['crash', 30]]));
+    await start(fake({ perms: OWNER_PERMS }));
+    expect(root.querySelector('nav a[href="#/dev"]')).toBeNull();
   });
 });

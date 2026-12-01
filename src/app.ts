@@ -20,6 +20,7 @@ import { syncRewards } from './rewards-sync.js';
 import { syncGameSettings } from './game-settings.js';
 import { syncLegal } from './legal-sync.js';
 import { initErrorReports } from './error-report.js';
+import { syncFlags } from './flags.js';
 import * as legal from './views/legal.js';
 import { renderFooter } from './footer.js';
 import * as responsible from './views/responsible.js';
@@ -257,13 +258,14 @@ async function boot() {
   void initAuth();
   // maintenance, notice, paused games and the published cases: known before the first page is drawn (or drawn again when the cases arrive late)
   let drawn = false;
-  const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings(), lg = syncLegal();
-  await Promise.race([Promise.all([initSite(), cat, rw, gs, lg]), new Promise(r => setTimeout(r, 1500))]);
+  const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings(), lg = syncLegal(), fl = syncFlags();
+  await Promise.race([Promise.all([initSite(), cat, rw, gs, lg, fl]), new Promise(r => setTimeout(r, 1500))]);
   void lg.then(changed => { if (changed && drawn) route(); });
+  void fl.then(changed => { if (changed && drawn) route(); });
   void gs.then(changed => { if (changed && drawn) route(); });
   void cat.then(changed => { if (changed && drawn) route(); });
   void rw.then(changed => { if (changed && drawn) route(); });                // the free-coins button rereads the amount every second by itself
-  on('auth', () => route());
+  on('auth', () => { route(); void syncFlags().then(changed => { if (changed) route(); }); });   // flags can differ per player
   on('live', () => route());
   on('wallet', () => route());               // the server wallet switched on or off: pages that show coins and items redraw                 // lobbies change from simulated to real the moment the server confirms live games
   initChatDock();

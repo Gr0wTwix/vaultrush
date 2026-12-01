@@ -13,7 +13,7 @@ A **separate website** for running Vaultrush. It lives in this repository and us
 | Data explorer | A read-only query tool for the Owner. Every attempt is logged first, including refused and failing ones. |
 | Site controls (step B1) | Maintenance mode, site notice, per-game switches, sign-ups open or closed, country restrictions. Details below. |
 | Wallets (step D) | Every coin in the database: economy totals, player search, one player's wallet, ledger and bets, and the owner's audited coin adjustment. Details below. |
-| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Legal, Privacy requests, System, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
+| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Legal, Privacy requests, System, Developer tools, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
 
 ## Site controls (step B1)
 
@@ -180,11 +180,28 @@ Two read-only pages: nothing on them changes a balance, a game or a setting.
 
 Tested by `tests/fairness-economy-db.test.ts` (on the real catalogue: honest data checks out; a changed result, a flipped coinflip and a changed seed fingerprint are each caught; the economy numbers and expected returns) and the step F part of `tests/admin-app.test.ts`.
 
+## Developer tools (step G, part 3: `0031_dev_tools.sql`, built 2026-12-01)
+
+One page, **Developer tools**, needing `dev.tools` (the Owner by default; Admins do not hold it). Nothing on it lets staff act as a player or bend a game on the live site.
+
+| Tool | What it does |
+|---|---|
+| **View as player** | A read-only picture of one account: balance, limits and verification, waiting limit changes, rewards, items, the last bets, seed **fingerprints** (an unrevealed seed is never shown), account flags, feature flags on for them, open games, and whether they must accept new terms. Never their login. Each look is audited (`dev.view_as`) |
+| **Feature flags** | Switch a piece of the game site on for nobody, staff, named players (by name) or everyone. The game site loads them at start-up and after sign-in or sign-out (`src/flags.ts`: `flag('name')`). Saving and deleting need a reason and are audited (`dev.flag`, `dev.flag_delete`) |
+| **Seed calculator** | What a seed gives in Crash, Double and Coinflip (seed and round id) and in Cases and Plinko (server seed, client seed, nonce), with the database's own formulas. Tested against real recorded rounds and bets |
+| **Game simulator** | Up to 20,000 rounds with fresh random seeds through the database's formulas (no coins move): the return per coin with its standard error, next to the maths (Crash at a chosen cash-out, each Double lane, Plinko by risk, any case) |
+| **Move a round forward** | Moves the current Crash or Double round ahead in time. **Only in a test project**: the database is marked "production" and only the SQL editor can change that (`update public.dev_settings set environment = 'test';`, never on the live project). Audited (`dev.round_skip`) |
+| **Test accounts** | Not a tool: make them by signing up. The database deliberately holds no key that could create logins |
+
+**The migration list is now a table.** `system_migration_probes` holds one row per migration (what it created, so the System page can recognise it). **Every new migration inserts its own row** (see `0031`); `tests/system-db.test.ts` fails if a migration file has no row. The current `0030` creates the table too (the file was changed after it ran, so that running it again after `0031` keeps the whole list); a database that ran the earlier `0030` gets the table from `0031`.
+
+Tested by `tests/dev-tools-db.test.ts` (the upgrade from the earlier 0030, permissions, flags by audience and their audit, view-as without unrevealed seeds, the calculator matching real Crash, Coinflip, Cases and Plinko results, the simulator near the maths, time travel refused in production and allowed in a test project, a second run), `tests/flags.test.ts` and the step G part 3 part of `tests/admin-app.test.ts`.
+
 ## System (step G, part 2: `0030_system.sql`, built 2026-12-01)
 
 | Page | Permission | What it does |
 |---|---|---|
-| **System** | `system.view`; running the check and clearing error reports need `system.manage` | Database size, connections, live subscriptions, **which migrations this database has** (each recognised by something it created; a test makes sure every file in `supabase/migrations/` is on the list, so **a new migration must add its line to `system_migrations()`**), the biggest tables, the latest Crash and Double rounds, the operator alerts' state. **Health check:** every migration present, every open account's balance equal to its last ledger entry, no lobby or round stuck, alerts delivering (from the delivery log when readable), the error rate; each run is stored with who ran it and audited (`system.health_check`). **Error reports** from the game site for the last 7 days, grouped; clearing them needs a reason and is audited. Backups, Edge Function logs and deployments stay in the Supabase and Vercel dashboards |
+| **System** | `system.view`; running the check and clearing error reports need `system.manage` | Database size, connections, live subscriptions, **which migrations this database has** (each recognised by something it created; a test makes sure every file in `supabase/migrations/` is on the list, so **a new migration must insert its row into `system_migration_probes`**, see step G part 3), the biggest tables, the latest Crash and Double rounds, the operator alerts' state. **Health check:** every migration present, every open account's balance equal to its last ledger entry, no lobby or round stuck, alerts delivering (from the delivery log when readable), the error rate; each run is stored with who ran it and audited (`system.health_check`). **Error reports** from the game site for the last 7 days, grouped; clearing them needs a reason and is audited. Backups, Edge Function logs and deployments stay in the Supabase and Vercel dashboards |
 
 **Error reports** (`src/error-report.ts`): when the game site hits an error in its own scripts (or a promise fails unhandled), it sends the message, the script file and line, the page section (without anything after "?"), the browser family and whether someone was signed in: no account and no IP address. The database removes e-mail addresses, ids and long numbers from the message, stores at most 60 a minute and deletes them after 30 days; each page load sends at most 5 different errors and ignores browser-extension noise. The Privacy Policy (sections 4 and 8) says so; the company's "last updated" date stays 2026-12-01.
 
@@ -231,7 +248,7 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 
 **Status (2026-11-21):** the SQL in step 1 is run. That the Owner role has been created (step 2) and that `http://localhost:5174` is allowed for sign-in (step 3) is **not confirmed**; the admin site has not been deployed and runs only on the owner's PC. See [setup-status.md](setup-status.md).
 
-1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01). For step G part 1 (Legal, Privacy requests): `0029_legal.sql` (after `0028`; run by the owner on 2026-12-01). For step G part 2 (System): `0030_system.sql` (after `0029`; run by the owner on 2026-12-01).
+1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01). For step G part 1 (Legal, Privacy requests): `0029_legal.sql` (after `0028`; run by the owner on 2026-12-01). For step G part 2 (System): `0030_system.sql` (after `0029`; run by the owner on 2026-12-01). For step G part 3 (Developer tools): `0031_dev_tools.sql` (after `0030`; run by the owner on 2026-12-01).
 2. **Make yourself the Owner.** Replace `YOUR_DISPLAY_NAME` with your player name and run only this statement:
    ```sql
    insert into public.admin_roles (user_id, role, granted_by)
@@ -285,6 +302,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 | `admin/index.html`, `admin/main.ts`, `vite.admin.config.ts` | The separate site's page and build |
 | `src/admin/app.ts` | The sign-in state machine and the panel shell |
 | `src/admin/pages.ts` | Overview, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer, and the menu order |
+| `src/admin/pages-dev.ts` | Step G part 3: the Developer tools page |
 | `src/admin/pages-system.ts` | Step G part 2: the System page |
 | `src/admin/pages-legal.ts` | Step G part 1: the Legal page (terms version, page editor) and the Privacy requests page |
 | `src/admin/pages-risk.ts` | Step F part 3: the Risk and Analytics pages |
@@ -313,7 +331,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 
 ## Not built yet
 
-Everything in the plan except steps A to F and the first two parts of G: developer tools (G part 3). The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
+Nothing: steps A to G are all built. Left out on purpose: creating test accounts from the admin site (needs a login key the database does not hold), the support inbox (skipped by the owner), and the AML monitoring stays a browser-only demonstration. The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
 
 ## Alerts to the owner
 
