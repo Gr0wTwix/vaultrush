@@ -15,7 +15,7 @@ const P1 = '55555555-5555-4555-8555-555555555555';
 const PW = 'Correct-Horse-Battery-9';
 const MIGRATIONS = ['0001_core', '0002_live', '0003_live_erasure', '0004_claims_bots_caps', '0005_rounds', '0006_admin', '0007_site_controls', '0008_wallet', '0009_catalogue',
   '0010_solo_games', '0011_live_wallet', '0012_rewards', '0013_crash_pace', ...realItemMigrations(), '0016_ops_events', '0017_bet_caps', '0018_server_limits', '0019_admin_wallet', '0020_rate_limits',
-  '0021_admin_control', '0022_catalogue_editor', '0023_rewards_admin', '0024_events', '0025_game_settings', '0026_compliance', '0027_fairness_economy', '0028_risk_analytics', '0029_legal', '0030_system', '0031_dev_tools'];
+  '0021_admin_control', '0022_catalogue_editor', '0023_rewards_admin', '0024_events', '0025_game_settings', '0026_compliance', '0027_fairness_economy', '0028_risk_analytics', '0029_legal', '0030_system', '0031_dev_tools', '0032_health_rounds'];
 let db: PGlite;
 
 const PRELUDE = `
@@ -125,9 +125,15 @@ describe('health check', () => {
     expect(level(r, 'migrations').level).toBe('ok');
     expect(level(r, 'ledger').level).toBe('ok');
     expect(level(r, 'stuck').level).toBe('ok');
+    expect(level(r, 'stuck').label).toBe('No lobby is stuck');
     expect(level(r, 'alerts')).toMatchObject({ level: 'warn', detail: 'Alerts are switched off.' });
     expect((await rpc(RO, 'admin_system')).checks[0]).toMatchObject({ id: r.id, ok: true, by: 'Mirage' });
     expect((await sql(`select count(*)::int as n from public.admin_audit_log where action = 'system.health_check'`))[0].n).toBe(1);
+  });
+
+  it('an idle Crash or Double round on a quiet site is not a fault (0032)', async () => {
+    await sql(`insert into public.game_rounds (game, betting_ends_at, server_hash, created_at) values ('crash', now() - interval '1 hour', repeat('0', 64), now() - interval '1 hour')`);
+    expect(level(await rpc(OWNER, 'admin_health_check'), 'stuck').level).toBe('ok');
   });
 
   it('catches a balance that does not match the ledger and a stuck lobby', async () => {

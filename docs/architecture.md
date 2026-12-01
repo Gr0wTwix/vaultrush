@@ -69,6 +69,7 @@ supabase/
   migrations/0016_ops_events.sql   operator alerts (pg_net to an n8n webhook) and ops_daily_report(); off until switched on; see n8n.md
   migrations/0017_bet_caps.sql   verification only above 10,000 coins: stake caps 10,000 / 25,000 / 50,000 and the live games' limit 50,000; see compliance.md
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
+  migrations/0032_health_rounds.sql  the health check no longer counts idle rounds as stuck
   migrations/0031_dev_tools.sql      developer tools, feature flags, the migration list as a table; see admin-site.md
   migrations/0030_system.sql         system health, health checks, anonymous error reports; see admin-site.md
   migrations/0029_legal.sql          legal pages from the admin site, terms versions, privacy requests; see admin-site.md
