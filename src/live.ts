@@ -260,7 +260,8 @@ export function listenFeed(bet: (b: FeedBet) => void, drop: (d: FeedDrop) => voi
 export function shareBet(b: FeedBet): void { if (live && me && presence) void presence.send({ type: 'broadcast', event: 'bet', payload: b }); }
 export function shareDrop(d: FeedDrop): void { if (live && me && presence) void presence.send({ type: 'broadcast', event: 'drop', payload: d }); }
 const onlineListeners = new Set<(n: number) => void>();
-export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListeners.add(fn); return () => onlineListeners.delete(fn); };
+let lastOnline: number | null = null;                                  // the count can arrive before the chat listens: an empty room sends it only once
+export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListeners.add(fn); if (lastOnline !== null) fn(lastOnline); return () => onlineListeners.delete(fn); };
 
 let joining: Promise<void> | null = null, presenceFor: string | null = null;
 /** Joins the shared channel once per page: two quick calls must not open it twice (a second copy would hear this page's own messages). */
@@ -270,7 +271,7 @@ function startPresence(): Promise<void> {
   return joining;
 }
 function dropPresence(): void {
-  const ch = presence; presence = null; presenceFor = null;
+  const ch = presence; presence = null; presenceFor = null; lastOnline = null;
   if (ch) void getClient().then(c => c.removeChannel(ch)).catch(() => {});
 }
 /** A player is counted as online; a visitor only listens (bets, drops and the online count) and is not counted. */
@@ -288,7 +289,7 @@ async function joinPresence(): Promise<void> {
       const user = str(payload?.user, 20), itemId = str(payload?.itemId, 40);
       if (user && itemId) onDrop?.({ user, itemId, source: str(payload.source, 40) });
     })
-    .on('presence', { event: 'sync' }, () => { const n = Object.keys(ch.presenceState()).length; onlineListeners.forEach(f => f(n)); });
+    .on('presence', { event: 'sync' }, () => { if (presence !== ch) return; const n = Object.keys(ch.presenceState()).length; lastOnline = n; onlineListeners.forEach(f => f(n)); });
   presence = ch;
   ch.subscribe((status: string) => { if (status === 'SUBSCRIBED' && who && presence === ch) void ch.track({ at: Date.now() }); });
 }

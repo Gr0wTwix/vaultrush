@@ -24,7 +24,8 @@ const srv = vi.hoisted(() => {
     channel: (_name: string, opts?: any) => {
       const rec = { key: opts?.config?.presence?.key ?? '', tracked: 0, removed: false };
       s.channels.push(rec);
-      const ch: any = { on: () => ch, subscribe: (cb?: (st: string) => void) => { cb?.('SUBSCRIBED'); return ch; }, track: async () => { rec.tracked++; }, presenceState: () => ({}), send: async () => {} };
+      const syncs: (() => void)[] = [];
+      const ch: any = { on: (type: string, f: any, h: () => void) => { if (type === 'presence' && f?.event === 'sync') syncs.push(h); return ch; }, subscribe: (cb?: (st: string) => void) => { cb?.('SUBSCRIBED'); syncs.forEach(h => h()); return ch; }, track: async () => { rec.tracked++; }, presenceState: () => ({}), send: async () => {} };
       ch.rec = rec;
       return ch;
     },
@@ -41,7 +42,7 @@ vi.mock('../src/backend.js', async importOriginal => ({
   getClient: async () => srv.client,
 }));
 
-import { getLiveBattle, initLive, isLive, isWatching, liveMe, myLiveFlips, openLiveFlips, pollChanges, recentChat, stopLive, watchFlips } from '../src/live.js';
+import { getLiveBattle, initLive, isLive, isWatching, liveMe, myLiveFlips, onOnline, openLiveFlips, pollChanges, recentChat, stopLive, watchFlips } from '../src/live.js';
 import { advanceRound, roundBets, watchRoundBets } from '../src/rounds.js';
 import { on } from '../src/state.js';
 
@@ -78,6 +79,15 @@ describe('a visitor', () => {
     expect(srv.s.channels).toHaveLength(1);
     expect(srv.s.channels[0]!.key).toMatch(/^visitor-/);
     expect(srv.s.channels[0]!.tracked).toBe(0);
+  });
+
+  it('gets the online count even when it arrived before anyone listened (an empty room sends it only once)', async () => {
+    await initLive('');
+    await vi.advanceTimersByTimeAsync(10);
+    const seen: number[] = [];
+    const stop = onOnline(n => seen.push(n));
+    expect(seen).toEqual([0]);
+    stop();
   });
 
   it('a database without 0033 refuses the probe and the site stays simulated', async () => {

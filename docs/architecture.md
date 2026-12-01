@@ -135,6 +135,8 @@ A visitor never reads a table that holds account ids. `live.ts` and `rounds.ts` 
 
 Without a database, or with one that has not run `0033`, the visitor's probe fails and the site stays simulated (bot chat, local rounds); the chat shows "Connecting to the live chat…" for up to 6 seconds before it falls back.
 
+The online count comes from presence on the shared channel. A visitor is not tracked, so in a room with no players the count arrives once, right after joining, often before the chat listens; `onOnline()` therefore hands a late listener the last count straight away (the chat shows at least 1, the visitor themself).
+
 With the server wallet on, every stake passes `wallet_gate()` in the database (age, self-exclusion, cool-off, max bet, verification-tier cap, wager, loss and play-time limits): that is the single bet gate. In the browser-only fallback a bet passes through `betBlockReason()` in `rg.ts` instead, with the same rules.
 
 ## Avatars
