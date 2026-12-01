@@ -1355,3 +1355,21 @@ describe('step G part 3: developer tools', () => {
     expect(root.querySelector('nav a[href="#/dev"]')).toBeNull();
   });
 });
+
+describe('the sign-in steps stay put', () => {
+  it('the code step is not redrawn while an earlier password unlock is still valid (it used to flicker every second and wipe the code)', async () => {
+    const f = fake({ status: unlocked({ mfa: false, expires_at: new Date(Date.now() + 20 * 60_000).toISOString() }) });
+    await start(f);
+    await wait(() => expect(q('#code')).not.toBeNull());
+    const input = q<HTMLInputElement>('#code'); input.value = '123';
+    await new Promise(r => setTimeout(r, 2600));                                     // two and a half ticks of the session clock
+    expect(q('#code')).toBe(input);
+    expect(input.value).toBe('123');
+    await app!.refresh();                                                             // an auth event (token refresh) asks again
+    expect(q('#code')).toBe(input);
+    location.hash = '#/players'; window.dispatchEvent(new HashChangeEvent('hashchange'));     // changing the address does not jump past the code step
+    await new Promise(r => setTimeout(r, 50));
+    expect(root.querySelector('nav')).toBeNull();
+    expect(q('#code')).toBe(input);
+  });
+});
