@@ -209,9 +209,16 @@ export function shareDrop(d: FeedDrop): void { if (live && presence) void presen
 const onlineListeners = new Set<(n: number) => void>();
 export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListeners.add(fn); return () => onlineListeners.delete(fn); };
 
-async function startPresence(): Promise<void> {
-  if (presence) return;
+let joining: Promise<void> | null = null;
+/** Joins the shared channel once per page: two quick calls must not open it twice (a second copy would hear this page's own messages). */
+function startPresence(): Promise<void> {
+  if (presence) return Promise.resolve();
+  joining ??= joinPresence().finally(() => { joining = null; });
+  return joining;
+}
+async function joinPresence(): Promise<void> {
   const c = await getClient();
+  if (presence || !me) return;                                         // joined meanwhile, or signed out while waiting
   presence = c.channel('vaultrush-live', { config: { broadcast: { self: false }, presence: { key: me } } })
     .on('broadcast', { event: 'bet' }, ({ payload }: any) => {
       const game = str(payload?.game, 20), user = str(payload?.user, 20);

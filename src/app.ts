@@ -19,6 +19,7 @@ import { syncCatalogue } from './catalogue-sync.js';
 import { syncRewards } from './rewards-sync.js';
 import { syncGameSettings } from './game-settings.js';
 import { syncLegal } from './legal-sync.js';
+import { initErrorReports } from './error-report.js';
 import * as legal from './views/legal.js';
 import { renderFooter } from './footer.js';
 import * as responsible from './views/responsible.js';
@@ -251,6 +252,7 @@ async function boot() {
   renderSidebar();
   renderTopbar();
   applyUi();
+  initErrorReports();                                                    // error reports to the System page (no account, no IP)
   initRg();
   void initAuth();
   // maintenance, notice, paused games and the published cases: known before the first page is drawn (or drawn again when the cases arrive late)

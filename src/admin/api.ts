@@ -164,6 +164,19 @@ export interface PrivacyRequestRow { id: number; user_id: string; name: string; 
   at: string; handled_at: string | null; response: string | null; by: string | null }
 export interface PrivacyQueue { counts: { pending: number; done: number; declined: number; withdrawn: number }; rows: PrivacyRequestRow[] }
 
+/** Step G part 2 (migration 0030): system health and error reports. */
+export interface HealthResult { key: string; label: string; level: 'ok' | 'warn' | 'fail'; detail: string }
+export interface SystemInfo {
+  now: string; postgres: string; db_bytes: number; connections: number; realtime: number | null;
+  tables: { name: string; rows: number; bytes: number }[];
+  migrations: { name: string; ok: boolean }[];
+  rounds: { game: string; id: number; status: string; at: string }[];
+  alerts: { enabled: boolean; events: string[]; webhook_set: boolean } | null;
+  errors: { day: number; week: number; top: { message: string; source: string | null; count: number; last: string; routes: string[]; signed_in: number }[] };
+  checks: { id: number; at: string; by: string | null; ok: boolean; results: HealthResult[] }[];
+  can_manage: boolean;
+}
+
 export interface AdminApi {
   configured(): boolean;
   steamAvailable(): boolean;
@@ -276,6 +289,9 @@ export interface AdminApi {
   termsSet(version: string, reaccept: boolean, reason: string): Promise<LegalOverview['terms']>;
   privacyRequests(status: string): Promise<PrivacyQueue>;
   privacyDecide(id: number, status: 'done' | 'declined', response: string): Promise<{ id: number; status: string }>;
+  system(): Promise<SystemInfo>;
+  healthCheck(): Promise<{ id: number; ok: boolean; results: HealthResult[] }>;
+  errorsClear(reason: string): Promise<{ removed: number }>;
 }
 
 export const realApi: AdminApi = {
@@ -398,6 +414,9 @@ export const realApi: AdminApi = {
   termsSet: (version, reaccept, reason) => call('admin_terms_set', { p_version: version, p_reaccept: reaccept, p_reason: reason }),
   privacyRequests: status => call<PrivacyQueue>('admin_privacy_requests', { p_status: status }),
   privacyDecide: (id, status, response) => call('admin_privacy_decide', { p_id: id, p_status: status, p_response: response }),
+  system: () => call<SystemInfo>('admin_system'),
+  healthCheck: () => call('admin_health_check'),
+  errorsClear: reason => call('admin_errors_clear', { p_reason: reason }),
 };
 
 /** What to tell a person when an admin call fails (the database raises short codes). */

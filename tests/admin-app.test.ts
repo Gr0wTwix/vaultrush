@@ -1,7 +1,7 @@
 // The admin site against a fake API: every sign-in step, the panel for different roles, and the pages (staff, permissions, audit, explorer).
 // The rules themselves are tested in admin-db.test.ts; here we check that the screens show the right step and call the right functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminGiveaway, AdminRace, AdminRain, Analytics, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, Analytics, SystemInfo, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
 import type { AdjustResult, Admin, AdminApi, AuditRow, BetRow, CatCase, CatCaseFull, CatItem, CatSave, ChatMsg, ChatSettings, Controls, Dashboard, FlipRoom, LedgerRow, Matrix, PlayerProfile, PlayerRow, QueryResult, RoundRow, Status, WalletFound, WalletOverview, WalletTotals } from '../src/admin/api.js';
 import { boot, type AdminApp } from '../src/admin/app.js';
 
@@ -121,6 +121,14 @@ const LEGAL: LegalOverview = { terms: { version: '2026-11-21', reaccept: false, 
 const PRIV_DOC: LegalDocFull = { key: 'privacy', version: 2, builtin: false, title: 'Privacy Policy', intro: 'Published intro', sections: [['1. Who', ['Published <text>.', ['a', 'b']]]], note: 'clearer wording', at: '2026-11-30T09:00:00Z' };
 const PRIVACY_Q: PrivacyQueue = { counts: { pending: 1, done: 3, declined: 0, withdrawn: 1 }, rows: [
   { id: 4, user_id: 'p1', name: 'Nova <n>', closed: false, joined: '2026-11-18T10:00:00Z', kind: 'correction', note: 'My name is <wrong>', status: 'pending', at: '2026-11-30T10:00:00Z', handled_at: null, response: null, by: null }] };
+const SYS: SystemInfo = { now: '2026-12-01T12:00:00Z', postgres: '17.4', db_bytes: 25 * 1024 * 1024, connections: 9, realtime: 4,
+  tables: [{ name: 'catalog_items', rows: 21000, bytes: 9 * 1024 * 1024 }, { name: 'ledger', rows: 3000, bytes: 1024 * 1024 }],
+  migrations: [{ name: '0001_core', ok: true }, { name: '0030_system', ok: false }],
+  rounds: [{ game: 'crash', id: 900, status: 'running', at: '2026-12-01T11:59:30Z' }],
+  alerts: { enabled: true, events: ['signup', 'big_win'], webhook_set: true },
+  errors: { day: 2, week: 5, top: [{ message: 'TypeError: <x> is undefined', source: '/assets/index-A.js:1:2', count: 4, last: '2026-12-01T11:00:00Z', routes: ['#/crash'], signed_in: 1 }] },
+  checks: [{ id: 3, at: '2026-12-01T10:00:00Z', by: 'Mirage', ok: false, results: [{ key: 'ledger', label: 'Each balance matches its last ledger entry', level: 'fail', detail: '1 wallet(s) differ, for example Nova <n>.' }] }],
+  can_manage: true };
 const CAT_ITEMS: CatItem[] = [{ id: 'c', name: 'AWP | Asiimov', rarity: 'covert', value: 50 }];
 const unlocked = (o: Partial<Status> = {}): Status => ({ is_admin: true, role: 'owner', label: 'Owner', rank: 100, mfa: true, password_set: true, unlocked: true, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), ...o });
 
@@ -245,6 +253,9 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     legalPublish: rec('legalPublish', async (key: string) => ({ key, version: 3, builtin: false })),
     termsSet: rec('termsSet', async (version: string, reaccept: boolean) => ({ version, reaccept, updated_at: '2026-12-01T10:00:00Z', updated_by: 'Mirage' })),
     privacyRequests: rec('privacyRequests', async () => PRIVACY_Q),
+    system: rec('system', async () => SYS),
+    healthCheck: rec('healthCheck', async () => ({ id: 4, ok: true, results: [] })),
+    errorsClear: rec('errorsClear', async () => ({ removed: 5 })),
     privacyDecide: rec('privacyDecide', async (id: number, status: string) => ({ id, status })),
     ...apiOver,
   };
@@ -1241,5 +1252,37 @@ describe('step G part 1: legal pages and privacy requests', () => {
     await start(fake({ perms: OWNER_PERMS }));
     expect(root.querySelector('nav a[href="#/legal"]')).toBeNull();
     expect(root.querySelector('nav a[href="#/privacy"]')).toBeNull();
+  });
+});
+
+describe('step G part 2: system health', () => {
+  const G2 = [...OWNER_PERMS, 'system.view', 'system.manage'];
+
+  it('shows size, connections, missing migrations, the last health check and grouped errors, all escaped', async () => {
+    const f = fake({ perms: G2 }); await start(f); await goto('system', '#sysCheck');
+    const t = q('#sysBody').textContent ?? '';
+    expect(t).toContain('25.0 MB');
+    expect(t).toContain('1 of 2');
+    expect(t).toContain('missing: 0030_system');
+    expect(t).toContain('Nova <n>');
+    expect(t).toContain('TypeError: <x> is undefined');
+    expect(t).toContain('(1 signed in)');
+    expect(t).toContain('30 s ago');
+    expect(q('#sysBody').innerHTML).not.toContain('<x>');
+  });
+
+  it('runs the health check and clears the error reports with a reason', async () => {
+    const f = fake({ perms: G2 }); await start(f); await goto('system', '#sysCheck');
+    q('#sysCheck').click();
+    await wait(() => expect(f.calls['healthCheck']).toHaveLength(1));
+    await wait(() => expect(f.calls['system']).toHaveLength(2));
+    q('#sysClear').click(); await answerReason('fixed the bug');
+    await wait(() => expect(f.calls['errorsClear']).toEqual([['fixed the bug']]));
+  });
+
+  it('staff who may only look cannot run the check or clear reports', async () => {
+    await start(fake({ perms: [...OWNER_PERMS, 'system.view'] }, { system: async () => ({ ...SYS, can_manage: false }) })); await goto('system', '#sysCheck');
+    expect(q<HTMLButtonElement>('#sysCheck').disabled).toBe(true);
+    expect(root.querySelector('#sysClear')).toBeNull();
   });
 });

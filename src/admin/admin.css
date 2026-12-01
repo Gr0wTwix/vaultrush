@@ -87,3 +87,5 @@ ul.notes { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px;
 .legal-preview h2 { margin-top: 0; } .legal-preview h3 { font-size: 15px; margin: 14px 0 4px; }
 @media (max-width: 900px) { .legal-edit { grid-template-columns: 1fr; } }
 .pr-row h3 { margin: 0 0 4px; font-size: 15px; } .pr-row textarea { width: 100%; }
+.pill.bad { color: var(--red); border-color: #7a2730; }
+ul.plain { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 4px; }

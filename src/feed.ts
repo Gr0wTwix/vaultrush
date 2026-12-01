@@ -12,10 +12,13 @@ export const bets: LiveBet[] = [];
 /** Anonymous mode hides the player's own name in everything other players can see. */
 export const shownName = (user: string): string => (user === state.name && state.ui.anonymous ? 'Anonymous' : user);
 
-export function pushDrop(d: { user: string; item: Item; source: string }): void {
-  if (d.user === state.name && (!state.bestDrop || d.item.value > state.bestDrop.value)) { state.bestDrop = { id: d.item.id, source: d.source, value: d.item.value }; save(); }
-  if (d.user === state.name) shareDrop({ user: shownName(d.user), itemId: d.item.id, source: d.source });   // other players see it when live games are on
-  d = { ...d, user: shownName(d.user) };
+/** remote: a drop another browser shared. It is only shown: never shared again and never counted as mine, even when it carries my name
+ *  (the same account open in two tabs or on two devices would otherwise send the same drops back and forth for ever). */
+export function pushDrop(d: { user: string; item: Item; source: string }, remote = false): void {
+  const mine = !remote && d.user === state.name;
+  if (mine && (!state.bestDrop || d.item.value > state.bestDrop.value)) { state.bestDrop = { id: d.item.id, source: d.source, value: d.item.value }; save(); }
+  if (mine) shareDrop({ user: shownName(d.user), itemId: d.item.id, source: d.source });   // other players see it when live games are on
+  if (!remote) d = { ...d, user: shownName(d.user) };
   drops.unshift({ ...d, at: Date.now() });
   drops.length = Math.min(drops.length, 30);
   emit('drop', drops[0]);
@@ -56,7 +59,7 @@ function simBet(): void {
 export function startFeed(): void {
   // Real players' bets and drops (live games only): shown like any other, never re-shared and never counted as mine.
   listenFeed(b => pushBet({ ...b, mine: false }), d => {
-    const show = (): void => { const item = ITEM[d.itemId]; if (item) pushDrop({ user: d.user, item, source: d.source }); };
+    const show = (): void => { const item = ITEM[d.itemId]; if (item) pushDrop({ user: d.user, item, source: d.source }, true); };
     if (ITEM[d.itemId]) show(); else void ensureItems([d.itemId]).then(show);       // an item from an upgrade is not bundled: fetch it first
   });
   for (let i = 0; i < 16; i++) simDrop();

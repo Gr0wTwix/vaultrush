@@ -60,6 +60,8 @@ describe('legal pages', () => {
     expect(text('privacy')).toMatch(/deleted 90 days after it was last seen/);
     expect(text('privacy')).toMatch(/never shared with anyone or used for advertising/);
     expect(text('cookies')).toMatch(/vaultrush.device/);
+    // error reports are described before they are sent: what, not the IP, 30 days
+    expect(text('privacy')).toMatch(/Error reports: .*not your IP address.*deleted after 30 days/);
     expect(text('aml')).toMatch(/simulat/);
   });
 
