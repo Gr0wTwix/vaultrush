@@ -131,3 +131,8 @@ button.me:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 body.no-chat .chat-dock { right: 22px; }
 @media (max-width: 1200px) { .chat-dock, body.no-chat .chat-dock { right: 16px; } }
 @media (max-width: 900px) { .chat-dock { bottom: 78px; } }
+/* Account > Cloud Account: privacy requests (migration 0029) */
+.privacy-req select, .privacy-req textarea { width: 100%; margin: 4px 0 10px; }
+.privacy-req .pr-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }
+.privacy-req .pr-list li { padding: 10px 12px; border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 10px; }
+.privacy-req .pr-pending { color: var(--gold, #f5c451); } .privacy-req .pr-done { color: var(--green, #3ddc84); } .privacy-req .pr-declined { color: var(--red, #ff5a5a); }

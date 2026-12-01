@@ -100,6 +100,7 @@ Differences on purpose: the reference sites describe deposits, withdrawals, KYC 
 Rules for editing these pages:
 - Company details live only in `src/company.ts` and are placeholders on the reserved `.example` domain. The repository is public: do not put private personal data there. If this ever becomes a real service, replace them with the real operator and have a lawyer review the text.
 - Every sentence must match the app. If a feature changes (what is stored, who can see it, what is deleted), update the page and bump `TERMS_VERSION` in `signup.ts` (now `2026-11-21`).
+- Since admin step G part 1 (`0029_legal.sql`) the texts live in `src/legal-docs.ts` and staff can publish a new text for any page, and a new terms version, from the admin site (see [admin-site.md](admin-site.md)). The page then shows the published text and its date.
 - `tests/legal.test.ts` checks that each page renders, every footer link has a route, the company stays fictional, and the key honest statements are present.
 
 The Privacy Policy lists the automation service (n8n) among the service providers: when the owner switches the operator alerts on, it receives only a player name, a game and amounts, never e-mail addresses or IP addresses (see [n8n.md](n8n.md)). Keep that sentence true.

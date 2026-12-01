@@ -13,7 +13,7 @@ A **separate website** for running Vaultrush. It lives in this repository and us
 | Data explorer | A read-only query tool for the Owner. Every attempt is logged first, including refused and failing ones. |
 | Site controls (step B1) | Maintenance mode, site notice, per-game switches, sign-ups open or closed, country restrictions. Details below. |
 | Wallets (step D) | Every coin in the database: economy totals, player search, one player's wallet, ledger and bets, and the owner's audited coin adjustment. Details below. |
-| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
+| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Legal, Privacy requests, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
 
 ## Site controls (step B1)
 
@@ -180,6 +180,15 @@ Two read-only pages: nothing on them changes a balance, a game or a setting.
 
 Tested by `tests/fairness-economy-db.test.ts` (on the real catalogue: honest data checks out; a changed result, a flipped coinflip and a changed seed fingerprint are each caught; the economy numbers and expected returns) and the step F part of `tests/admin-app.test.ts`.
 
+## Legal pages, terms versions and privacy requests (step G, part 1: `0029_legal.sql`, built 2026-12-01)
+
+| Page | Permission | What it does |
+|---|---|---|
+| **Legal** | `legal.edit` | **Terms version:** the version in force, who accepted which (open accounts), and publishing a new one with a reason. New sign-ups always record the version in force (the database sets it, whatever the page sent). With "must accept again" ticked, the game site asks every player who accepted an older version after they sign in, and the wallet refuses their stakes (`terms_outdated`) until they accept; cashing out, leaving games and claims stay open. **Pages:** pick one of the ten legal and information pages, edit its title, introduction and text in a simple format (`## heading`, blank line between paragraphs, `- ` for list items; `{terms_version}` shows the version in force) with a live preview, and publish it with a note. The game site shows the newest published text from the next page load (pages never published keep the text in the code, `src/legal-docs.ts`). Every version is kept: load an older one into the editor and publish it again, or go back to the built-in text. Each publish is in the audit log (`legal.publish`, `legal.terms`) |
+| **Privacy requests** | `privacy.requests` | What players asked staff about their data from Account > Cloud Account ("Ask staff about your data": a copy or questions, a correction, deletion help, restricting or objecting to a use, something else; one open request per kind, at most 5 a day). Downloading and deleting stay self-service there. Staff answer or decline each with a text the player sees on the same card; each decision is in the audit log (`privacy.decide`). A player's data download includes their requests |
+
+The Privacy Policy (section 9) and the Contact page now point to the request card; the company's "last updated" date is 2026-12-01. Tested by `tests/legal-db.test.ts` (permissions, version rules, re-acceptance and the stake block, the sign-up version, publishing, history and going back, malformed texts refused, the request flow, the data download, a second run), `tests/legal-sync.test.ts` (published pages replace the built-in text, a malformed one is ignored, the version placeholder, the accept prompt, the request card), `tests/legal-format.test.ts` (every built-in page survives the editor format) and the step G part 1 part of `tests/admin-app.test.ts`.
+
 ## Risk and Analytics (step F, part 3: `0028_risk_analytics.sql`, built 2026-11-25)
 
 Both pages only read. The owner's choice for the account-sharing check (2026-11-25): **fingerprints, kept 90 days**.
@@ -212,7 +221,7 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 
 **Status (2026-11-21):** the SQL in step 1 is run. That the Owner role has been created (step 2) and that `http://localhost:5174` is allowed for sign-in (step 3) is **not confirmed**; the admin site has not been deployed and runs only on the owner's PC. See [setup-status.md](setup-status.md).
 
-1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01).
+1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01). For step G part 1 (Legal, Privacy requests): `0029_legal.sql` (after `0028`; run by the owner on 2026-12-01).
 2. **Make yourself the Owner.** Replace `YOUR_DISPLAY_NAME` with your player name and run only this statement:
    ```sql
    insert into public.admin_roles (user_id, role, granted_by)
@@ -266,6 +275,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 | `admin/index.html`, `admin/main.ts`, `vite.admin.config.ts` | The separate site's page and build |
 | `src/admin/app.ts` | The sign-in state machine and the panel shell |
 | `src/admin/pages.ts` | Overview, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer, and the menu order |
+| `src/admin/pages-legal.ts` | Step G part 1: the Legal page (terms version, page editor) and the Privacy requests page |
 | `src/admin/pages-risk.ts` | Step F part 3: the Risk and Analytics pages |
 | `src/admin/pages-insight.ts` | Step F part 2: the Fairness and Economy pages |
 | `src/admin/pages-compliance.ts` | Step F part 1: the Compliance page |
@@ -292,7 +302,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 
 ## Not built yet
 
-Everything in the plan except steps A to F: the legal editor, system health and developer tools (G). The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
+Everything in the plan except steps A to F and the first part of G: system health (G part 2) and developer tools (G part 3). The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
 
 ## Alerts to the owner
 

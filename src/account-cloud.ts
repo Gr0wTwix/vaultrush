@@ -6,6 +6,7 @@ import {
 import { openAuth, openFinishProfile } from './auth.js';
 import { validatePassword } from './signup.js';
 import { recompute } from './verify.js';
+import { renderPrivacyRequests } from './privacy-requests.js';
 import { checkable, resultText } from './server-bets.js';
 import type { PaneCtx } from './account-rg.js';
 import { $, esc, fmt, money, toast } from './ui.js';
@@ -55,6 +56,7 @@ export async function renderCloud(pane: HTMLElement, ctx: PaneCtx): Promise<void
     <div class="ac-card"><h3>Today's race (real players)</h3>${race.length ? `<div class="table-wrap"><table class="bets ac-table"><thead><tr><th>#</th><th>Player</th><th>Wagered</th><th class="r">Bets</th></tr></thead><tbody>${race.slice(0, 10).map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.display_name)}</td><td>${money(r.wagered)}</td><td class="r muted">${r.bets}</td></tr>`).join('')}</tbody></table></div>` : '<div class="ac-empty">Nobody has wagered today.</div>'}</div>
     <div class="ac-card"><h3>Your data</h3>${hint('Download everything the server holds about you, or delete your account. Deleting anonymises your profile, removes your chat messages, closes the login and zeroes your balance. Bets and ledger entries stay, without your name, as financial records.')}
       <div class="ac-links"><button class="btn btn-ghost" id="cExport">Download my data</button></div></div>
+    <div id="cPrivacy"></div>
     <div class="ac-card ac-danger"><div><h3>Delete my account</h3><p class="ac-note">This cannot be undone. Type <b>DELETE</b> to confirm.</p></div>
       <div class="ac-inline"><input id="cDelWord" placeholder="DELETE" aria-label="Type DELETE" style="max-width:130px"><button class="btn btn-ghost" id="cDel" disabled>Delete</button></div></div>`);
 
@@ -75,6 +77,7 @@ export async function renderCloud(pane: HTMLElement, ctx: PaneCtx): Promise<void
       $('#cRes', pane).innerHTML = `<div class="ac-card"><h3><span class="sev sev-${r.win ? 'ok' : 'high'}">${r.win ? 'win' : 'loss'}</span> crashed at ${r.crash_point}×</h3><p class="ac-note">Payout ${fmt(r.payout)}. Balance ${fmt(r.balance)}. Nonce ${r.nonce}, roll ${r.float.toFixed(8)}.</p></div>`;
     } catch (e) { fail(e); }
   };
+  void renderPrivacyRequests($('#cPrivacy', pane));
   $('#cExport', pane).onclick = async () => { try { download('vaultrush-my-data.json', await exportMyData()); } catch (e) { fail(e); } };
   const word = $('#cDelWord', pane) as HTMLInputElement, del = $('#cDel', pane) as HTMLButtonElement;
   word.oninput = () => { del.disabled = word.value !== 'DELETE'; };

@@ -10,6 +10,7 @@ import { CONFIG_PAGES } from './pages-config.js';
 import { COMPLIANCE_PAGES } from './pages-compliance.js';
 import { INSIGHT_PAGES } from './pages-insight.js';
 import { RISK_PAGES } from './pages-risk.js';
+import { LEGAL_PAGES } from './pages-legal.js';
 
 export interface PageCtx { api: AdminApi; status: Status; perms: string[]; toast: (m: string, k?: 'info' | 'ok' | 'error') => void; reload: () => void; lock: () => Promise<void> }
 export interface Page { title: string; perm?: string; render(el: HTMLElement, c: PageCtx): Promise<void> }
@@ -22,7 +23,7 @@ export const ROADMAP: { step: string; title: string; items: string; state: 'done
   { step: 'D', title: 'Full server wallet', items: 'All coins in the database, every game rewritten around it, everyone starts at 0. Built: owner wallet adjustments, wallet, ledger and bets viewer (the Wallets page)', state: 'done' },
   { step: 'E', title: 'Rewards and operations', items: 'Reward settings (faucet, rakeback, login calendar, race prizes), promo codes, in-app announcements, races with their own prizes, real coin rain, giveaways with a checkable draw, game settings (stakes per game, betting windows, lobbies), house bots and simulated activity', state: 'done' },
   { step: 'F', title: 'Compliance, fairness, economy, risk, analytics', items: 'Built: the responsible-play limits, cool-offs and self-exclusion are enforced by the database; verification requests decided by staff; the responsible-play console with tools that only make things safer; the fairness audit; the economy monitor; risk signals (reward farming, repeat coinflip pairs, unusual returns, look-alike names) and accounts that share a device or connection, from salted one-way hashes kept 90 days; analytics with a CSV export', state: 'done' },
-  { step: 'G', title: 'Legal, system health, developer tools', items: 'Legal pages editor and privacy requests, system health, developer and test tools', state: 'next' },
+  { step: 'G', title: 'Legal, system health, developer tools', items: 'Built: the legal pages editor with published versions, the terms version with optional re-acceptance (stakes refused until accepted), the privacy request queue. Still to build: system health, developer and test tools', state: 'partial' },
 ];
 
 const group = <T,>(xs: T[], key: (x: T) => string): [string, T[]][] => { const m = new Map<string, T[]>(); for (const x of xs) { const k = key(x); m.set(k, [...(m.get(k) ?? []), x]); } return [...m.entries()]; };
@@ -310,6 +311,6 @@ const BASE: Record<string, Page> = {
 
 /** Every page, in menu order. */
 export const PAGES: Record<string, Page> = {
-  overview: BASE['overview'] as Page, ...CONTROL_PAGES, ...CATALOGUE_PAGES, ...REWARD_PAGES, ...EVENT_PAGES, ...CONFIG_PAGES, ...COMPLIANCE_PAGES, ...INSIGHT_PAGES, ...RISK_PAGES,
+  overview: BASE['overview'] as Page, ...CONTROL_PAGES, ...CATALOGUE_PAGES, ...REWARD_PAGES, ...EVENT_PAGES, ...CONFIG_PAGES, ...COMPLIANCE_PAGES, ...INSIGHT_PAGES, ...RISK_PAGES, ...LEGAL_PAGES,
   site: BASE['site'] as Page, wallets: BASE['wallets'] as Page, staff: BASE['staff'] as Page, permissions: BASE['permissions'] as Page, audit: BASE['audit'] as Page, explorer: BASE['explorer'] as Page,
 };

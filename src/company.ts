@@ -15,7 +15,7 @@ export const COMPANY = {
   phone: '+00 000 000 0000',
   governingLaw: 'the laws of Demoland (a placeholder)',
   since: 2026,
-  updated: '2026-11-25',
+  updated: '2026-12-01',
 } as const;
 
 export const companyLine = (): string => `${COMPANY.name}, ${COMPANY.description}, registration number ${COMPANY.regNo}, registered address ${COMPANY.address.join(', ')}`;

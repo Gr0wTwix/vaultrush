@@ -18,6 +18,7 @@ import { hideSplash } from './splash.js';
 import { syncCatalogue } from './catalogue-sync.js';
 import { syncRewards } from './rewards-sync.js';
 import { syncGameSettings } from './game-settings.js';
+import { syncLegal } from './legal-sync.js';
 import * as legal from './views/legal.js';
 import { renderFooter } from './footer.js';
 import * as responsible from './views/responsible.js';
@@ -254,8 +255,9 @@ async function boot() {
   void initAuth();
   // maintenance, notice, paused games and the published cases: known before the first page is drawn (or drawn again when the cases arrive late)
   let drawn = false;
-  const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings();
-  await Promise.race([Promise.all([initSite(), cat, rw, gs]), new Promise(r => setTimeout(r, 1500))]);
+  const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings(), lg = syncLegal();
+  await Promise.race([Promise.all([initSite(), cat, rw, gs, lg]), new Promise(r => setTimeout(r, 1500))]);
+  void lg.then(changed => { if (changed && drawn) route(); });
   void gs.then(changed => { if (changed && drawn) route(); });
   void cat.then(changed => { if (changed && drawn) route(); });
   void rw.then(changed => { if (changed && drawn) route(); });                // the free-coins button rereads the amount every second by itself

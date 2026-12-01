@@ -82,3 +82,8 @@ ul.notes { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px;
 .an-bars { display: flex; gap: 3px; height: 110px; align-items: flex-end; border-bottom: 1px solid var(--line); }
 .an-bar { flex: 1; min-width: 0; height: 100%; display: flex; align-items: flex-end; } .an-bar i { display: block; width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
 .shared-group h3 { margin: 0 0 8px; font-size: 15px; }
+.legal-edit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } .legal-edit textarea, .legal-edit input { width: 100%; }
+.legal-edit label { display: block; margin-top: 8px; } .legal-preview { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; max-height: 640px; overflow: auto; }
+.legal-preview h2 { margin-top: 0; } .legal-preview h3 { font-size: 15px; margin: 14px 0 4px; }
+@media (max-width: 900px) { .legal-edit { grid-template-columns: 1fr; } }
+.pr-row h3 { margin: 0 0 4px; font-size: 15px; } .pr-row textarea { width: 100%; }

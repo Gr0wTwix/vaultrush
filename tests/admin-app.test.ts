@@ -1,7 +1,7 @@
 // The admin site against a fake API: every sign-in step, the panel for different roles, and the pages (staff, permissions, audit, explorer).
 // The rules themselves are tested in admin-db.test.ts; here we check that the screens show the right step and call the right functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminGiveaway, AdminRace, AdminRain, Analytics, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, Analytics, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
 import type { AdjustResult, Admin, AdminApi, AuditRow, BetRow, CatCase, CatCaseFull, CatItem, CatSave, ChatMsg, ChatSettings, Controls, Dashboard, FlipRoom, LedgerRow, Matrix, PlayerProfile, PlayerRow, QueryResult, RoundRow, Status, WalletFound, WalletOverview, WalletTotals } from '../src/admin/api.js';
 import { boot, type AdminApp } from '../src/admin/app.js';
 
@@ -115,6 +115,12 @@ const ANALYTICS: Analytics = { days: 30, can_export: true,
   retention: [{ day: 1, eligible: 10, returned: 6, share: 0.6 }, { day: 7, eligible: 8, returned: 2, share: 0.25 }, { day: 30, eligible: 0, returned: 0, share: null }],
   games: [{ game: 'crash', players: 9, bets: 120, staked: 600 }], battles: { created: 10, started: 8, cancelled: 2, waiting: 0, seats: 20, bot_seats: 5 },
   coinflips: { created: 6, vs_player: 2, vs_bot: 3, cancelled: 1, waiting: 0 } };
+const LEGAL: LegalOverview = { terms: { version: '2026-11-21', reaccept: false, updated_at: '2026-11-21T10:00:00Z', updated_by: null },
+  accepted: [{ version: '2026-11-21', players: 12 }, { version: '', players: 1 }],
+  docs: { privacy: [{ version: 2, builtin: false, title: 'Privacy Policy', note: 'clearer wording', at: '2026-11-30T09:00:00Z', by: 'Mirage' }, { version: 1, builtin: false, title: 'Privacy Policy', note: 'first', at: '2026-11-29T09:00:00Z', by: 'Mirage' }] } };
+const PRIV_DOC: LegalDocFull = { key: 'privacy', version: 2, builtin: false, title: 'Privacy Policy', intro: 'Published intro', sections: [['1. Who', ['Published <text>.', ['a', 'b']]]], note: 'clearer wording', at: '2026-11-30T09:00:00Z' };
+const PRIVACY_Q: PrivacyQueue = { counts: { pending: 1, done: 3, declined: 0, withdrawn: 1 }, rows: [
+  { id: 4, user_id: 'p1', name: 'Nova <n>', closed: false, joined: '2026-11-18T10:00:00Z', kind: 'correction', note: 'My name is <wrong>', status: 'pending', at: '2026-11-30T10:00:00Z', handled_at: null, response: null, by: null }] };
 const CAT_ITEMS: CatItem[] = [{ id: 'c', name: 'AWP | Asiimov', rarity: 'covert', value: 50 }];
 const unlocked = (o: Partial<Status> = {}): Status => ({ is_admin: true, role: 'owner', label: 'Owner', rank: 100, mfa: true, password_set: true, unlocked: true, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), ...o });
 
@@ -234,6 +240,12 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     riskShared: rec('riskShared', async () => SHARED),
     analytics: rec('analytics', async () => ANALYTICS),
     analyticsExport: rec('analyticsExport', async () => ANALYTICS),
+    legal: rec('legal', async () => LEGAL),
+    legalDoc: rec('legalDoc', async () => PRIV_DOC),
+    legalPublish: rec('legalPublish', async (key: string) => ({ key, version: 3, builtin: false })),
+    termsSet: rec('termsSet', async (version: string, reaccept: boolean) => ({ version, reaccept, updated_at: '2026-12-01T10:00:00Z', updated_by: 'Mirage' })),
+    privacyRequests: rec('privacyRequests', async () => PRIVACY_Q),
+    privacyDecide: rec('privacyDecide', async (id: number, status: string) => ({ id, status })),
     ...apiOver,
   };
   return { api, calls, state };
@@ -1168,5 +1180,66 @@ describe('step F part 3: risk and analytics', () => {
   it('analytics: the export button is off without analytics.export', async () => {
     await start(fake({ perms: [...OWNER_PERMS, 'analytics.view'] })); await goto('analytics', '#aCsv');
     expect(q<HTMLButtonElement>('#aCsv').disabled).toBe(true);
+  });
+});
+
+describe('step G part 1: legal pages and privacy requests', () => {
+  const G1 = [...OWNER_PERMS, 'legal.edit', 'privacy.requests'];
+
+  it('terms: shows the version in force and who accepted which; publishing a version asks for a reason and sends the box', async () => {
+    const f = fake({ perms: G1 }); await start(f); await goto('legal', '#lTermsForm');
+    expect(q('#lTerms').textContent).toContain('In force: 2026-11-21');
+    expect(q('#lTerms').textContent).toContain('12');
+    q<HTMLInputElement>('#lVer').value = '2026-12-01'; q<HTMLInputElement>('#lRe').checked = true;
+    q<HTMLFormElement>('#lTermsForm').dispatchEvent(new Event('submit'));
+    await answerReason('new rules');
+    await wait(() => expect(f.calls['termsSet']).toEqual([['2026-12-01', true, 'new rules']]));
+  });
+
+  it('pages: the live published version is loaded, previewed and escaped; a malformed text is not published', async () => {
+    const f = fake({ perms: G1 }); await start(f); await goto('legal', '#lKey');
+    q<HTMLSelectElement>('#lKey').value = 'privacy'; q('#lKey').dispatchEvent(new Event('change'));
+    await wait(() => expect(f.calls['legalDoc']).toEqual([['privacy', 2]]));
+    await wait(() => expect(q<HTMLTextAreaElement>('#lBody').value).toBe('## 1. Who\n\nPublished <text>.\n\n- a\n- b'));
+    expect(q('#lSource').textContent).toContain('published version 2');
+    expect(q('#lPrev').innerHTML).toContain('Published &lt;text&gt;.');
+    expect(q<HTMLButtonElement>('#lBack').hidden).toBe(false);
+    q<HTMLTextAreaElement>('#lBody').value = 'No heading here'; q('#lBody').dispatchEvent(new Event('input'));
+    expect(q('#lErr').textContent).toContain('start with a heading');
+    q('#lPublish').click();
+    expect(document.querySelector('#dlgReason')).toBeNull();
+    expect(f.calls['legalPublish']).toBeUndefined();
+  });
+
+  it('pages: publishing sends the parsed text with a note; a page never published starts from the built-in text; going back sends nulls', async () => {
+    const f = fake({ perms: G1 }); await start(f); await goto('legal', '#lKey');
+    expect(q<HTMLInputElement>('#lTitle').value).toBe('Terms of Service');                         // never published: the built-in text
+    expect(q<HTMLButtonElement>('#lBack').hidden).toBe(true);
+    q<HTMLTextAreaElement>('#lBody').value = '## 1. Short\n\nOne line\nsame paragraph.\n\n- x\n- y'; q('#lBody').dispatchEvent(new Event('input'));
+    q('#lPublish').click(); await answerReason('shorter terms');
+    await wait(() => expect(f.calls['legalPublish']).toEqual([['terms', 'Terms of Service', expect.any(String), [['1. Short', ['One line same paragraph.', ['x', 'y']]]], 'shorter terms']]));
+    q<HTMLSelectElement>('#lKey').value = 'privacy'; q('#lKey').dispatchEvent(new Event('change'));
+    await wait(() => expect(q<HTMLButtonElement>('#lBack').hidden).toBe(false));
+    q('#lBack').click(); await answerReason('back to code');
+    await wait(() => expect(f.calls['legalPublish']![1]).toEqual(['privacy', null, null, null, 'back to code']));
+  });
+
+  it('privacy requests: lists what players asked (escaped); an answer is required; deciding and filtering call the database', async () => {
+    const f = fake({ perms: G1 }); await start(f); await goto('privacy', '#qStatus');
+    await wait(() => expect(q('#qRows').textContent).toContain('My name is <wrong>'));
+    expect(q('#qRows').textContent).toContain('Nova <n>');
+    expect(q('#qCounts').textContent).toContain('1 waiting');
+    q('[data-done="4"]').click();
+    expect(f.calls['privacyDecide']).toBeUndefined();
+    q<HTMLTextAreaElement>('#qA4').value = 'Fixed your name.'; q('[data-done="4"]').click();
+    await wait(() => expect(f.calls['privacyDecide']).toEqual([[4, 'done', 'Fixed your name.']]));
+    q<HTMLSelectElement>('#qStatus').value = ''; q('#qStatus').dispatchEvent(new Event('change'));
+    await wait(() => expect(f.calls['privacyRequests']!.at(-1)).toEqual(['']));
+  });
+
+  it('the pages are hidden without their permissions', async () => {
+    await start(fake({ perms: OWNER_PERMS }));
+    expect(root.querySelector('nav a[href="#/legal"]')).toBeNull();
+    expect(root.querySelector('nav a[href="#/privacy"]')).toBeNull();
   });
 });

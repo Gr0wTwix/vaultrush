@@ -151,6 +151,19 @@ export interface Analytics {
   coinflips: { created: number; vs_player: number; vs_bot: number; cancelled: number; waiting: number };
 }
 
+/** Step G part 1 (migration 0029): legal pages, the terms version, privacy requests. */
+export type LegalSections = [string, (string | string[])[]][];
+export interface LegalVersionRow { version: number; builtin: boolean; title: string | null; note: string; at: string; by: string | null }
+export interface LegalOverview {
+  terms: { version: string; reaccept: boolean; updated_at: string; updated_by: string | null };
+  accepted: { version: string; players: number }[];
+  docs: Record<string, LegalVersionRow[]>;
+}
+export interface LegalDocFull { key: string; version: number; builtin: boolean; title: string | null; intro: string | null; sections: LegalSections | null; note: string; at: string }
+export interface PrivacyRequestRow { id: number; user_id: string; name: string; closed: boolean; joined: string; kind: string; note: string; status: 'pending' | 'done' | 'declined' | 'withdrawn';
+  at: string; handled_at: string | null; response: string | null; by: string | null }
+export interface PrivacyQueue { counts: { pending: number; done: number; declined: number; withdrawn: number }; rows: PrivacyRequestRow[] }
+
 export interface AdminApi {
   configured(): boolean;
   steamAvailable(): boolean;
@@ -257,6 +270,12 @@ export interface AdminApi {
   riskShared(user: string | null): Promise<SharedGroup[]>;
   analytics(days: number): Promise<Analytics>;
   analyticsExport(days: number): Promise<Analytics>;
+  legal(): Promise<LegalOverview>;
+  legalDoc(key: string, version: number): Promise<LegalDocFull>;
+  legalPublish(key: string, title: string | null, intro: string | null, sections: LegalSections | null, note: string): Promise<{ key: string; version: number; builtin: boolean }>;
+  termsSet(version: string, reaccept: boolean, reason: string): Promise<LegalOverview['terms']>;
+  privacyRequests(status: string): Promise<PrivacyQueue>;
+  privacyDecide(id: number, status: 'done' | 'declined', response: string): Promise<{ id: number; status: string }>;
 }
 
 export const realApi: AdminApi = {
@@ -373,6 +392,12 @@ export const realApi: AdminApi = {
   riskShared: user => call<SharedGroup[]>('admin_risk_shared', { p_user: user }),
   analytics: days => call<Analytics>('admin_analytics', { p_days: days }),
   analyticsExport: days => call<Analytics>('admin_analytics_export', { p_days: days }),
+  legal: () => call<LegalOverview>('admin_legal'),
+  legalDoc: (key, version) => call<LegalDocFull>('admin_legal_doc', { p_key: key, p_version: version }),
+  legalPublish: (key, title, intro, sections, note) => call('admin_legal_publish', { p_key: key, p_title: title, p_intro: intro, p_sections: sections, p_note: note }),
+  termsSet: (version, reaccept, reason) => call('admin_terms_set', { p_version: version, p_reaccept: reaccept, p_reason: reason }),
+  privacyRequests: status => call<PrivacyQueue>('admin_privacy_requests', { p_status: status }),
+  privacyDecide: (id, status, response) => call('admin_privacy_decide', { p_id: id, p_status: status, p_response: response }),
 };
 
 /** What to tell a person when an admin call fails (the database raises short codes). */
@@ -415,6 +440,9 @@ export const ADMIN_ERRORS: Record<string, string> = {
   race_not_found: 'That race does not exist.', race_closed: 'That race has ended or was paid or cancelled, so it cannot change.', race_not_ended: 'Prizes can be paid once the race has ended (and only once).',
   rain_active: 'A coin rain is already running. Wait for it to end or cancel it.', rain_closed: 'That coin rain has already ended.',
   giveaway_not_found: 'That giveaway does not exist.', giveaway_not_ended: 'A giveaway can be drawn once its entries have closed (and only once).', giveaway_closed: 'That giveaway was already drawn.',
+  invalid_key: 'That page does not exist.', invalid_legal: 'The text is not complete: every section needs a heading and some text, and the title 2 to 120 characters.',
+  invalid_version: 'Use 1 to 20 letters, numbers, dots, dashes or underscores for the version, for example 2026-12-01.', legal_not_found: 'That version of the page does not exist.',
+  request_not_found: 'That request does not exist.', invalid_request: 'Pick answered or declined and write the answer (at most 1,000 characters).',
   invalid_code_format: 'A code is 3 to 20 letters, numbers, - or _ (it is saved in capitals).', invalid_dates: 'The end must be after the start and in the future; the start at most 90 days ahead.',
 };
 export const errorText = (e: unknown): string => {
