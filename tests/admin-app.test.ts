@@ -1,7 +1,7 @@
 // The admin site against a fake API: every sign-in step, the panel for different roles, and the pages (staff, permissions, audit, explorer).
 // The rules themselves are tested in admin-db.test.ts; here we check that the screens show the right step and call the right functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminGiveaway, AdminRace, AdminRain, AnnouncementRow, Economy, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, Analytics, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
 import type { AdjustResult, Admin, AdminApi, AuditRow, BetRow, CatCase, CatCaseFull, CatItem, CatSave, ChatMsg, ChatSettings, Controls, Dashboard, FlipRoom, LedgerRow, Matrix, PlayerProfile, PlayerRow, QueryResult, RoundRow, Status, WalletFound, WalletOverview, WalletTotals } from '../src/admin/api.js';
 import { boot, type AdminApp } from '../src/admin/app.js';
 
@@ -102,6 +102,19 @@ const ECON: Economy = { days: 30, now: { coins: 12000, wallets_with_coins: 9, me
   flows: [{ kind: 'faucet', count: 10, sum: 250 }, { kind: 'bet', count: 50, sum: -1000 }, { kind: 'win', count: 20, sum: 930 }],
   games: [{ game: 'plinko', bets: 50, staked: 1000, paid: 930, take: 70, return: 0.93, expected: 0.97 }],
   daily: Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, free: i, adjust: 0, games: -i })), big_wins: [] };
+const RISK: RiskOverview = { days: 7, rules: { free_min: 5, pair_min: 5, returns_min_bets: 30, returns_min_staked: 100, returns_min: 1.5 },
+  farming: [{ id: 'p3', name: 'Farmer <x>', free: 40, claims: 8, staked: 2, ratio: 0.05 }],
+  pairs: [{ a: 'p1', a_name: 'Nova', b: 'p2', b_name: 'Orion', games: 9, staked: 450, net_to_a: 300 }],
+  returns: [], names: [{ id: 'p4', name: 'M1rage', like: 'Mirage', joined: '2026-11-25T08:00:00Z' }], shared: { device: 1, ip: 2 }, can_see_shared: true };
+const SHARED: SharedGroup[] = [{ kind: 'device', label: 'ab12cd34', accounts: 2, last_seen: '2026-11-25T09:00:00Z', players: [
+  { id: 'p1', name: 'Nova', joined: '2026-11-18T10:00:00Z', first_seen: '2026-11-20T10:00:00Z', last_seen: '2026-11-25T09:00:00Z', visits: 4, staff: false },
+  { id: 'p5', name: 'Nova2 <alt>', joined: '2026-11-24T10:00:00Z', first_seen: '2026-11-24T10:00:00Z', last_seen: '2026-11-25T08:00:00Z', visits: 2, staff: false }] }];
+const ANALYTICS: Analytics = { days: 30, can_export: true,
+  daily: Array.from({ length: 30 }, (_, i) => ({ day: `2026-11-${String(i + 1).padStart(2, '0')}`, active: i % 5, signups: i % 3, first_bets: i % 2, bets: i, staked: i * 10 })),
+  totals: { active: 14, signups: 20, converted: 15, players: 40 },
+  retention: [{ day: 1, eligible: 10, returned: 6, share: 0.6 }, { day: 7, eligible: 8, returned: 2, share: 0.25 }, { day: 30, eligible: 0, returned: 0, share: null }],
+  games: [{ game: 'crash', players: 9, bets: 120, staked: 600 }], battles: { created: 10, started: 8, cancelled: 2, waiting: 0, seats: 20, bot_seats: 5 },
+  coinflips: { created: 6, vs_player: 2, vs_bot: 3, cancelled: 1, waiting: 0 } };
 const CAT_ITEMS: CatItem[] = [{ id: 'c', name: 'AWP | Asiimov', rarity: 'covert', value: 50 }];
 const unlocked = (o: Partial<Status> = {}): Status => ({ is_admin: true, role: 'owner', label: 'Owner', rank: 100, mfa: true, password_set: true, unlocked: true, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), ...o });
 
@@ -217,6 +230,10 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     fairnessRun: rec('fairnessRun', async () => BAD_RUN),
     fairnessRuns: rec('fairnessRuns', async () => [OK_RUN]),
     economy: rec('economy', async () => ECON),
+    riskOverview: rec('riskOverview', async () => RISK),
+    riskShared: rec('riskShared', async () => SHARED),
+    analytics: rec('analytics', async () => ANALYTICS),
+    analyticsExport: rec('analyticsExport', async () => ANALYTICS),
     ...apiOver,
   };
   return { api, calls, state };
@@ -1105,5 +1122,51 @@ describe('step F part 2: fairness and economy', () => {
     expect(q('#eBody').textContent).toContain('Nova <1>');
     q<HTMLSelectElement>('#eDays').value = '7'; q('#eDays').dispatchEvent(new Event('change'));
     await wait(() => expect(f.calls['economy']).toEqual([[30], [7]]));
+  });
+});
+
+describe('step F part 3: risk and analytics', () => {
+  const F3 = [...OWNER_PERMS, 'risk.view', 'risk.manage', 'analytics.view', 'analytics.export'];
+
+  it('risk: farming, coinflip pairs and look-alike names with escaped names; who shares a device only on request', async () => {
+    const f = fake({ perms: F3 }); await start(f); await goto('risk', '#rDays');
+    await wait(() => expect(q('#rBody').textContent).toContain('Farmer <x>'));
+    expect(q('#rBody').textContent).toContain('300.00 to Nova');
+    expect(q('#rBody').textContent).toContain('M1rage');
+    expect(root.querySelector('#rBody a[href="#/players?id=p3"]')).not.toBeNull();
+    expect(f.calls['riskShared']).toBeUndefined();                                   // nothing personal is loaded until asked
+    q<HTMLInputElement>('#sUser').value = ' p1 '; q<HTMLFormElement>('#sForm').dispatchEvent(new Event('submit'));
+    await wait(() => expect(q('#sBody').textContent).toContain('Nova2 <alt>'));
+    expect(f.calls['riskShared']).toEqual([['p1']]);
+    expect(q('#sBody').textContent).toContain('Same device');
+    q<HTMLSelectElement>('#rDays').value = '30'; q('#rDays').dispatchEvent(new Event('change'));
+    await wait(() => expect(f.calls['riskOverview']).toEqual([[7], [30]]));
+  });
+
+  it('risk: without risk.manage there is no way to see who shares a device', async () => {
+    await start(fake({ perms: [...OWNER_PERMS, 'risk.view'] })); await goto('risk', '#rDays');
+    expect(root.querySelector('#sForm')).toBeNull();
+    expect(q('#page').textContent).toContain('needs the "risk.manage" permission');
+  });
+
+  it('analytics: totals, retention, fill rates and games; the CSV export goes through its own audited call', async () => {
+    const f = fake({ perms: F3 }); await start(f); await goto('analytics', '#aCsv');
+    await wait(() => expect(q('#aBody').textContent).toContain('15 placed a bet (75.0%)'));
+    expect(q('#aBody').textContent).toContain('80.0%');                              // 8 started of 10 that finished one way or the other
+    expect(q('#aBody').textContent).toContain('60.0%');
+    expect(root.querySelectorAll('.an-bar')).toHaveLength(30);
+    const made: Blob[] = [];
+    (URL as any).createObjectURL = (b: Blob) => { made.push(b); return 'blob:x'; };
+    q('#aCsv').click();
+    await wait(() => expect(f.calls['analyticsExport']).toEqual([[30]]));
+    await wait(() => expect(made).toHaveLength(1));
+    const text = await made[0]!.text();
+    expect(text.split(String.fromCharCode(10))[0]).toBe('day,active players,sign-ups,first bets,bets,staked');
+    expect(text).toContain('retention day,eligible,returned,share');
+  });
+
+  it('analytics: the export button is off without analytics.export', async () => {
+    await start(fake({ perms: [...OWNER_PERMS, 'analytics.view'] })); await goto('analytics', '#aCsv');
+    expect(q<HTMLButtonElement>('#aCsv').disabled).toBe(true);
   });
 });

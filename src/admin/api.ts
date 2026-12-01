@@ -130,6 +130,27 @@ export interface Economy {
   big_wins: { name: string; game: string; amount: number; payout: number; at: string }[];
 }
 
+/** Step F part 3 (migration 0028): risk signals, accounts that share a device or connection, analytics. */
+export interface RiskOverview {
+  days: number; rules: { free_min: number; pair_min: number; returns_min_bets: number; returns_min_staked: number; returns_min: number };
+  farming: { id: string; name: string; free: number; claims: number; staked: number; ratio: number }[];
+  pairs: { a: string; a_name: string; b: string; b_name: string; games: number; staked: number; net_to_a: number }[];
+  returns: { id: string; name: string; bets: number; staked: number; paid: number; return: number; games: string[] }[];
+  names: { id: string; name: string; like: string; joined: string }[];
+  shared: { device: number; ip: number }; can_see_shared: boolean;
+}
+export interface SharedGroup { kind: 'ip' | 'device'; label: string; accounts: number; last_seen: string;
+  players: { id: string; name: string; joined: string; first_seen: string; last_seen: string; visits: number; staff: boolean }[] }
+export interface Analytics {
+  days: number; can_export?: boolean;
+  daily: { day: string; active: number; signups: number; first_bets: number; bets: number; staked: number }[];
+  totals: { active: number; signups: number; converted: number; players: number };
+  retention: { day: number; eligible: number; returned: number; share: number | null }[];
+  games: { game: string; players: number; bets: number; staked: number }[];
+  battles: { created: number; started: number; cancelled: number; waiting: number; seats: number; bot_seats: number };
+  coinflips: { created: number; vs_player: number; vs_bot: number; cancelled: number; waiting: number };
+}
+
 export interface AdminApi {
   configured(): boolean;
   steamAvailable(): boolean;
@@ -232,6 +253,10 @@ export interface AdminApi {
   fairnessRun(days: number): Promise<FairnessRun>;
   fairnessRuns(): Promise<FairnessRun[]>;
   economy(days: number): Promise<Economy>;
+  riskOverview(days: number): Promise<RiskOverview>;
+  riskShared(user: string | null): Promise<SharedGroup[]>;
+  analytics(days: number): Promise<Analytics>;
+  analyticsExport(days: number): Promise<Analytics>;
 }
 
 export const realApi: AdminApi = {
@@ -344,6 +369,10 @@ export const realApi: AdminApi = {
   fairnessRun: days => call<FairnessRun>('admin_fairness_run', { p_days: days }),
   fairnessRuns: () => call<FairnessRun[]>('admin_fairness_runs'),
   economy: days => call<Economy>('admin_economy', { p_days: days }),
+  riskOverview: days => call<RiskOverview>('admin_risk_overview', { p_days: days }),
+  riskShared: user => call<SharedGroup[]>('admin_risk_shared', { p_user: user }),
+  analytics: days => call<Analytics>('admin_analytics', { p_days: days }),
+  analyticsExport: days => call<Analytics>('admin_analytics_export', { p_days: days }),
 };
 
 /** What to tell a person when an admin call fails (the database raises short codes). */

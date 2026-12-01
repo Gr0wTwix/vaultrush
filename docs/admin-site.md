@@ -13,7 +13,7 @@ A **separate website** for running Vaultrush. It lives in this repository and us
 | Data explorer | A read-only query tool for the Owner. Every attempt is logged first, including refused and failing ones. |
 | Site controls (step B1) | Maintenance mode, site notice, per-game switches, sign-ups open or closed, country restrictions. Details below. |
 | Wallets (step D) | Every coin in the database: economy totals, player search, one player's wallet, ledger and bets, and the owner's audited coin adjustment. Details below. |
-| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
+| Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
 
 ## Site controls (step B1)
 
@@ -31,7 +31,7 @@ Rules that hold for all of them:
 
 - **Leaving is never blocked.** Cancelling a coinflip or battle, leaving a lobby and cashing out in Crash stay open, so pausing a game cannot trap anyone's stake. Open Crash and Double bets keep running while maintenance is on (turn maintenance on between rounds if that matters).
 - **Staff are never locked out.** Anyone with an admin role is not held back by maintenance, paused games or country rules, so the Owner can always switch things back.
-- **Country is not stored.** It is read from the connection's country header (Supabase sits behind Cloudflare), compared with the list at the moment of the request and thrown away. No IP address is saved either. If the header is missing or unknown the visitor is let in. The Privacy page states this. Collecting an IP address or a device marker for risk checks is a different thing (step F) and will update the Privacy and Cookie pages first.
+- **Country is not stored.** It is read from the connection's country header (Supabase sits behind Cloudflare), compared with the list at the moment of the request and thrown away. No IP address is saved in readable form: the account-sharing check (step F part 3, below) keeps only salted one-way codes of it for 90 days. If the header is missing or unknown the visitor is let in. The Privacy page states this. The account-sharing check (step F part 3) is described on those pages too.
 - **Honest limit.** Cases, Upgrade, Plinko and Mines still run in the player's browser (their coins are kept there until the full wallet, step D). Pausing them hides the page but cannot technically stop someone determined. The Site controls page labels each game "database" or "browser" so this is visible.
 - The game site asks for the status when it opens, every 30 seconds, when the tab comes back and after sign-in. A failed check keeps what it knew: a hiccup never closes or opens the site.
 - How the guard is added: `0007_site_controls.sql` edits the stored text of the existing entry points to call `site_guard()` (and `site_guard_signup()` for sign-up) and fails loudly if it cannot find where. A later migration that rewrites one of these functions must keep the guard line; `tests/site-db.test.ts` calls every guarded entry point with its switch off, so a lost guard fails the tests.
@@ -180,6 +180,19 @@ Two read-only pages: nothing on them changes a balance, a game or a setting.
 
 Tested by `tests/fairness-economy-db.test.ts` (on the real catalogue: honest data checks out; a changed result, a flipped coinflip and a changed seed fingerprint are each caught; the economy numbers and expected returns) and the step F part of `tests/admin-app.test.ts`.
 
+## Risk and Analytics (step F, part 3: `0028_risk_analytics.sql`, built 2026-11-25)
+
+Both pages only read. The owner's choice for the account-sharing check (2026-11-25): **fingerprints, kept 90 days**.
+
+**What is collected, and how.** Once per visit, while a player is signed in to a cloud account, the game site (`src/risk.ts`) sends `track_visit` a random device marker it keeps in local storage (`vaultrush.device`, a random UUID; nothing about the device is read to make it). The database reads the connection's IP address from the request headers (`cf-connecting-ip`, else the first `x-forwarded-for`, else `x-real-ip`; an IPv6 address is cut to its /64 network first) and stores, in `risk_seen`, only an HMAC-SHA256 of each value with a secret salt (`risk_salt`) that no client can read. The IP address and the marker themselves are never stored. Each row keeps first seen, last seen and a visit count (at most one count per 10 minutes, at most 20 codes per kind and player). Rows are deleted 90 days after they were last seen, and all of a player's rows the moment their account is deleted (a trigger on `profiles.deleted_at`). The player's own data download includes them (hashes only). The Privacy Policy (sections 3, 4, 5 and 8) and the Cookie and Storage Policy say exactly this, and were changed in the same commit, before collection starts.
+
+| Page | Permission | What it does |
+|---|---|---|
+| **Risk** | `risk.view`; who shares a device or connection needs `risk.manage` | For 1 to 90 days: **reward farming** (at least 5 free coins from the faucet, rewards, events, codes or crates and less staked than taken), **coinflip pairs** that met 5 or more times (with the net between them, a sign of coins being passed), **unusual returns** (at least 30 bets and 100 coins staked, paid back 1.5× or more), **names that look like staff** (a word such as admin, support, official, or a staff name once look-alike characters are folded), and how many devices and connections 2 or more accounts share. With `risk.manage`, "Show who shares them" lists each shared device or connection with its accounts (optionally only the groups one player is in); nothing personal loads until asked, and **every look is written to the audit log** (`risk.view_shared`) |
+| **Analytics** | `analytics.view`; the CSV needs `analytics.export` | For 7, 30 or 90 days (UTC days): active players (did something themselves: a bet, a claim, a sale; automatic payouts do not count), sign-ups, first bets, conversion to a first bet, **retention on days 1, 7 and 30** (of those who signed up in the last 90 days, at least N days ago, the share active again N or more days later), games by distinct players, battle fill (started against cancelled, share of bot seats), coinflips against players and bots. Only from bets and the coin ledger: no page-view tracking. The CSV comes from its own call, which is audited (`analytics.export`) |
+
+Tested by `tests/risk-analytics-db.test.ts` (hashes only, never the raw values, the salt hidden, IPv6 /64, junk ignored, the 10-minute and 20-code caps, the 90-day purge, erasure on account deletion, the data download; each signal; the permission split and the audit rows; the analytics figures and retention; a second run keeps the salt), `tests/risk.test.ts` (the marker and the once-per-visit call) and the step F part 3 part of `tests/admin-app.test.ts`.
+
 ## How the sign-in works
 
 1. **Steam.** The same Steam account you use on the game, through the existing `steam-login` Edge Function.
@@ -199,7 +212,7 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 
 **Status (2026-11-21):** the SQL in step 1 is run. That the Owner role has been created (step 2) and that `http://localhost:5174` is allowed for sign-in (step 3) is **not confirmed**; the admin site has not been deployed and runs only on the owner's PC. See [setup-status.md](setup-status.md).
 
-1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25).
+1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01).
 2. **Make yourself the Owner.** Replace `YOUR_DISPLAY_NAME` with your player name and run only this statement:
    ```sql
    insert into public.admin_roles (user_id, role, granted_by)
@@ -253,6 +266,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 | `admin/index.html`, `admin/main.ts`, `vite.admin.config.ts` | The separate site's page and build |
 | `src/admin/app.ts` | The sign-in state machine and the panel shell |
 | `src/admin/pages.ts` | Overview, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer, and the menu order |
+| `src/admin/pages-risk.ts` | Step F part 3: the Risk and Analytics pages |
 | `src/admin/pages-insight.ts` | Step F part 2: the Fairness and Economy pages |
 | `src/admin/pages-compliance.ts` | Step F part 1: the Compliance page |
 | `src/verification-server.ts` (in Account, Verification) | Game-site side of step F part 1: the verified level and the request for the next one |
@@ -278,7 +292,7 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 
 ## Not built yet
 
-Everything in the plan except steps A to E and the first two parts of F: risk signals and analytics (F part 3), the legal editor, system health and developer tools (G). The AML monitoring stays a browser-only demonstration. **Collecting IP addresses and a device marker** (your decision 9) belongs to step F; the Privacy and Cookie pages will be updated in the same change, before any collection starts. Notifications stay in-app only. Support inbox is skipped.
+Everything in the plan except steps A to F: the legal editor, system health and developer tools (G). The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
 
 ## Alerts to the owner
 

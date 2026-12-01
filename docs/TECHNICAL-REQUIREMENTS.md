@@ -43,7 +43,7 @@ What Vaultrush is built on, what it must do, and the limits it works within. Las
 | Area | Requirement |
 |---|---|
 | Security | No secret in the page or the repository; row-level security on every table; clients cannot call helper functions; strict security headers (CSP with scripts only from the site, no framing); rate limits on chat and promo codes; admin actions audited. See the security sections of [audit-2026-11-22.md](audit-2026-11-22.md) |
-| Privacy | No IP address or country is stored (the country header is read and thrown away); personal data never in the public repository |
+| Privacy | No country is stored (the header is read and thrown away) and no IP address is stored in readable form: the account-sharing check keeps only salted one-way codes of the IP address and a random device marker, for 90 days, as the Privacy and Cookie pages say; personal data never in the public repository |
 | Integrity | A stake and its result happen in one database transaction; a payout is never made twice; a repeated admin adjustment pays once |
 | Layout | Works from 375 px phones to wide desktops without sideways page scrolling; big battles scroll sideways on phones |
 | Accessibility | Every control has a name; dialogs take and return focus; Escape closes them; reduced motion is respected |

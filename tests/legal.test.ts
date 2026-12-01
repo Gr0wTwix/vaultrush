@@ -54,6 +54,12 @@ describe('legal pages', () => {
     expect(text('privacy')).toMatch(/Vercel/);
     expect(text('privacy')).toMatch(/Supabase/);
     expect(text('cookies')).toMatch(/No advertising cookies, no analytics/);
+    // the account-sharing check is described before it starts: what, why, hashed, 90 days, not shared, the storage key
+    expect(text('privacy')).toMatch(/one-way codes using a secret key/);
+    expect(text('privacy')).toMatch(/Your IP address and the marker themselves are not stored/);
+    expect(text('privacy')).toMatch(/deleted 90 days after it was last seen/);
+    expect(text('privacy')).toMatch(/never shared with anyone or used for advertising/);
+    expect(text('cookies')).toMatch(/vaultrush.device/);
     expect(text('aml')).toMatch(/simulat/);
   });
 

@@ -9,6 +9,7 @@ import { EVENT_PAGES } from './pages-events.js';
 import { CONFIG_PAGES } from './pages-config.js';
 import { COMPLIANCE_PAGES } from './pages-compliance.js';
 import { INSIGHT_PAGES } from './pages-insight.js';
+import { RISK_PAGES } from './pages-risk.js';
 
 export interface PageCtx { api: AdminApi; status: Status; perms: string[]; toast: (m: string, k?: 'info' | 'ok' | 'error') => void; reload: () => void; lock: () => Promise<void> }
 export interface Page { title: string; perm?: string; render(el: HTMLElement, c: PageCtx): Promise<void> }
@@ -20,8 +21,8 @@ export const ROADMAP: { step: string; title: string; items: string; state: 'done
   { step: 'C', title: 'Catalogue in the database', items: 'Cases, their items, chances and prices edited here with a live return check (70% to 98%), versions you can restore, switch cases on and off, JSON export and import; the game site reads the published catalogue', state: 'done' },
   { step: 'D', title: 'Full server wallet', items: 'All coins in the database, every game rewritten around it, everyone starts at 0. Built: owner wallet adjustments, wallet, ledger and bets viewer (the Wallets page)', state: 'done' },
   { step: 'E', title: 'Rewards and operations', items: 'Reward settings (faucet, rakeback, login calendar, race prizes), promo codes, in-app announcements, races with their own prizes, real coin rain, giveaways with a checkable draw, game settings (stakes per game, betting windows, lobbies), house bots and simulated activity', state: 'done' },
-  { step: 'F', title: 'Compliance, fairness, economy, risk, analytics', items: 'Built: the responsible-play limits, cool-offs and self-exclusion are enforced by the database; verification requests decided by staff; the responsible-play console with tools that only make things safer; the fairness audit; the economy monitor. Still to build: risk signals with IP and device marker, reports', state: 'partial' },
-  { step: 'G', title: 'Legal, system health, developer tools', items: 'Legal pages editor and privacy requests, system health, developer and test tools', state: 'later' },
+  { step: 'F', title: 'Compliance, fairness, economy, risk, analytics', items: 'Built: the responsible-play limits, cool-offs and self-exclusion are enforced by the database; verification requests decided by staff; the responsible-play console with tools that only make things safer; the fairness audit; the economy monitor; risk signals (reward farming, repeat coinflip pairs, unusual returns, look-alike names) and accounts that share a device or connection, from salted one-way hashes kept 90 days; analytics with a CSV export', state: 'done' },
+  { step: 'G', title: 'Legal, system health, developer tools', items: 'Legal pages editor and privacy requests, system health, developer and test tools', state: 'next' },
 ];
 
 const group = <T,>(xs: T[], key: (x: T) => string): [string, T[]][] => { const m = new Map<string, T[]>(); for (const x of xs) { const k = key(x); m.set(k, [...(m.get(k) ?? []), x]); } return [...m.entries()]; };
@@ -309,6 +310,6 @@ const BASE: Record<string, Page> = {
 
 /** Every page, in menu order. */
 export const PAGES: Record<string, Page> = {
-  overview: BASE['overview'] as Page, ...CONTROL_PAGES, ...CATALOGUE_PAGES, ...REWARD_PAGES, ...EVENT_PAGES, ...CONFIG_PAGES, ...COMPLIANCE_PAGES, ...INSIGHT_PAGES,
+  overview: BASE['overview'] as Page, ...CONTROL_PAGES, ...CATALOGUE_PAGES, ...REWARD_PAGES, ...EVENT_PAGES, ...CONFIG_PAGES, ...COMPLIANCE_PAGES, ...INSIGHT_PAGES, ...RISK_PAGES,
   site: BASE['site'] as Page, wallets: BASE['wallets'] as Page, staff: BASE['staff'] as Page, permissions: BASE['permissions'] as Page, audit: BASE['audit'] as Page, explorer: BASE['explorer'] as Page,
 };

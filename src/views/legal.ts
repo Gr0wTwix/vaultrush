@@ -97,16 +97,19 @@ export const DOCS: Record<string, Doc> = {
           'Profile: your username (with Steam sign-in, your Steam profile name), a profile picture address from Steam or Google, the time you confirmed you are an adult, and the terms version you accepted.',
           'Server records: the wallet and bets of the server-side Crash game, the ledger, your fairness seeds, and your limits, cool-off and self-exclusion settings.',
           'Chat and live play: chat messages, the battles and coinflips you take part in (with the name you had at the time), and whether you are online.',
+          'Account-sharing check (cloud accounts only): when you visit while signed in, a one-way, salted code made from your IP address, and another made from a random device marker your browser keeps (see the Cookie and Storage Policy), with when each was first and last seen and how many visits. Section 4 explains how it works.',
           'In your browser (not on our server): your coins, items, level, history and settings for the other games, stored per account.'],
         'We do not collect a date of birth at sign-up. If you start the optional sandbox verification, the date you enter is kept with your progress in your browser and is not shown to others. We do not collect identity documents, payment details or precise location.',
       ]],
       ['4. Technical data', [
         'Like any website, the hosting provider (Vercel) and the database provider (Supabase) process request data such as your IP address, browser type and time of request, to deliver the service and keep it secure. We do not use advertising or analytics tools.',
-        'If a country is switched off for the service, the database compares the country your connection appears to come from (a header added by the network provider) with that list at the moment you make a request, so it can refuse the request. We do not save that country or your IP address ourselves.',
+        'If a country is switched off for the service, the database compares the country your connection appears to come from (a header added by the network provider) with that list at the moment you make a request, so it can refuse the request. We do not save that country.',
+        'Account-sharing check: once per visit, while you are signed in to a cloud account, the database turns your IP address (an IPv6 address is first cut to its network part) and the device marker your browser keeps into one-way codes using a secret key that never leaves the database, and stores only those codes. Your IP address and the marker themselves are not stored, and the codes cannot be turned back into them. They are used for one thing: noticing when several accounts use the same device or connection, to stop multiple accounts and abuse of free rewards. Only staff with the risk permission can see which accounts share a code, every such look is logged, and the codes are never shared with anyone or used for advertising. Each code is deleted 90 days after it was last seen, and all of them at once when you delete your account. They are included in your data download.',
       ]],
       ['5. How we use it', [
         ['To run your account, show your balance and history, and let you play, chat and join live games.',
-          'To keep the service fair and safe: stop abuse, multiple accounts and bots, and enforce the rules.',
+          'To keep the service fair and safe: stop abuse, multiple accounts and bots, and enforce the rules (including the account-sharing check in section 4).',
+          'To understand how the site is used, from activity the server already records (for example how many players placed a bet on a day). There is no page-view tracking.',
           'To apply the limits and exclusions you set.',
           'To answer your questions and requests.'],
         'We do not sell personal data and do not use it for advertising or profiling.',
@@ -120,7 +123,7 @@ export const DOCS: Record<string, Doc> = {
           'We may share data if the law requires it or to protect people from harm.']
       ]],
       ['8. How long we keep it', [
-        'Browser data stays until you clear it. Cloud data stays until you delete your account; this demo has no automatic expiry. When you delete your account, your profile is anonymised, your chat messages are removed, your name in live games is replaced, the login is closed and your balance is zeroed. Bets and ledger entries are kept without your name as financial records.',
+        'Browser data stays until you clear it. Cloud data stays until you delete your account; this demo has no automatic expiry, except the account-sharing codes in section 4, which are deleted 90 days after they were last seen. When you delete your account, your profile is anonymised, your chat messages are removed, your name in live games is replaced, the login is closed and your balance is zeroed. Bets and ledger entries are kept without your name as financial records.',
       ]],
       ['9. Your rights', [
         'You can ask to see, correct, export or delete your data, to restrict or object to its use, and to withdraw consent. Account > Cloud Account lets you download a copy and delete your account yourself. For anything else, write to us and we will answer within one month.',
@@ -152,11 +155,12 @@ export const DOCS: Record<string, Doc> = {
         ['Your game state: balance, items, level, history, settings and limits (keys that start with "vaultrush.").',
           'Browser accounts: the account list with salted password hashes, and which account is active.',
           'Cloud sign-in: the session token that keeps you signed in (stored by the authentication library).',
-          'Small conveniences: whether this browser has had an account (so first-time visitors land on Register), and one-time messages shown after a reload.'],
-        'These are strictly necessary for the site to work, so they do not need a consent banner.',
+          'Small conveniences: whether this browser has had an account (so first-time visitors land on Register), and one-time messages shown after a reload.',
+          'Device marker ("vaultrush.device"): a random code with nothing about you or your device in it. When you are signed in to a cloud account it is sent once per visit for the account-sharing check described in the Privacy Policy (section 4); the server stores only a one-way code made from it, for up to 90 days. Clearing site data removes the marker.'],
+        'These are needed to run the site and to keep it fair and secure (the device marker is used only for that), not for advertising or tracking, so they do not need a consent banner.',
       ]],
       ['3. What we do not use', [
-        'No advertising cookies, no analytics or tracking scripts, no social media pixels and no fingerprinting.',
+        'No advertising cookies, no analytics or tracking scripts, no social media pixels, and no browser fingerprinting (we do not read your screen, fonts, hardware or similar to identify you). The device marker above is a random code we set, not a fingerprint of your device, and it is never used to follow you on other sites.',
       ]],
       ['4. Third parties', [
         'Fonts load from Google Fonts. When you choose to sign in with Google or Steam, those services set their own cookies on their own pages under their own policies. Our hosting and database providers may set technical cookies or headers needed to deliver the site.',
