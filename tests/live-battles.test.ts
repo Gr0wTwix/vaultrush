@@ -62,9 +62,12 @@ let el: HTMLElement, leave: (() => void) | undefined;
 const mount = async (): Promise<void> => { el = document.createElement('div'); document.body.append(el); leave = renderBattle(el, BID) as any; await vi.advanceTimersByTimeAsync(100); };
 const run = async (ms = 60_000): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
 const drawn = async (): Promise<void> => { await vi.waitFor(() => { expect(el.querySelector('#bStatus')).not.toBeNull(); }); };
-/** Run the animation clock forward until the payout is recorded (results come from real async crypto, so poll). */
+/** Run the animation clock forward until the payout is recorded. Results come from real async crypto, which the fake clock does
+ *  not drive, so each step also gives it a little real time (a slow CI machine otherwise ran out of steps before the payout). */
+const realSetTimeout = globalThis.setTimeout;
+const realTick = (): Promise<void> => new Promise(r => { realSetTimeout(r, 5); });
 const paid = async (): Promise<void> => {
-  for (let i = 0; i < 300 && !state.liveSettled.includes(`b:${BID}`); i++) await vi.advanceTimersByTimeAsync(500);
+  for (let i = 0; i < 600 && !state.liveSettled.includes(`b:${BID}`); i++) { await vi.advanceTimersByTimeAsync(500); await realTick(); }
   expect(state.liveSettled).toContain(`b:${BID}`);
 };
 
