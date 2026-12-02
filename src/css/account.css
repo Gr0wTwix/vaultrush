@@ -130,7 +130,10 @@ button.me:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 .chat-dock-badge[hidden] { display: none; }
 body.no-chat .chat-dock { right: 22px; }
 @media (max-width: 1200px) { .chat-dock, body.no-chat .chat-dock { right: 16px; } }
-@media (max-width: 900px) { .chat-dock { bottom: 78px; } }
+/* Phones: the floating button would cover the page; the chat button in the top bar takes over, with the unread count. */
+@media (max-width: 900px) { .chat-dock { display: none; } }
+.chat-toggle { position: relative; }
+.chat-toggle[data-unread]:not([data-unread=""])::after { content: attr(data-unread); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; font: 800 10px var(--display); background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 2px var(--bg); }
 /* Account > Cloud Account: privacy requests (migration 0029) */
 .privacy-req select, .privacy-req textarea { width: 100%; margin: 4px 0 10px; }
 .privacy-req .pr-list { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 10px; }

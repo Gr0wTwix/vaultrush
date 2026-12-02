@@ -8,7 +8,7 @@ import { randomBot } from './data.js';
 import { shownName } from './feed.js';
 import { $, $$, esc, fmt, avatar, icon, coin, toast, h } from './ui.js';
 import { sfx } from './sfx.js';
-import { getPool } from './views/double.js';
+import { getPool, potOn } from './views/double.js';
 
 const LINES = ['gl everyone', 'that crash went to 40x wtf', 'blade vault is rigged against me lol', 'finally hit a knife!!', 'who wants to battle?', 'rain soon?', 'mines 3 bombs is the way', 'upgrade 10% hit first try', 'lost 5 in a row, taking a break', 'gg', 'starter crate carrying', 'w', 'cashed out at 2x, safe', 'need one more legendary', 'crazy mode battles are fun', 'who pulled the Starforged??'];
 const levelOf = n => 5 + (n.length * 7) % 60;
@@ -114,7 +114,10 @@ export function initChat(root) {
   };
 
   // Promo card for the Double pool (keeps the live pool amount up to date).
-  const drawPool = () => { const a = $('#poolAmt', root); if (a) a.innerHTML = `${coin()}${fmt(getPool())}`; };
+  const drawPool = () => {
+    const p = $('#poolPromo', root); if (p) p.hidden = !potOn();       // the pot exists only in browser-only play
+    const a = $('#poolAmt', root); if (a) a.innerHTML = `${coin()}${fmt(getPool())}`;
+  };
   drawPool(); setInterval(drawPool, 3000);
 
   // Coin rain: join within 30s, then the pot is split between joiners.

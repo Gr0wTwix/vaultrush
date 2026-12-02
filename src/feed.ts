@@ -1,8 +1,10 @@
-// Live drops + live bets. Simulated bots stand in for the WebSocket feed a real backend would push.
+// Live drops + live bets. With live play on, only real players' drops and bets are shown. Without a database (or while it cannot be
+// reached) made-up bot activity stands in, if the admin switch allows it; it is removed as soon as live play switches on.
 import { CASES, ITEM, randomBot } from './data.js';
 import { ensureItems } from './catalogue.js';
-import { listenFeed, shareBet, shareDrop } from './live.js';
-import { emit, recordBet, save, state } from './state.js';
+import { isLive, listenFeed, shareBet, shareDrop } from './live.js';
+import { backendEnabled } from './backend.js';
+import { emit, on, recordBet, save, state } from './state.js';
 import type { Drop, Item, LiveBet } from './types.js';
 import { GS } from './game-settings.js';
 
@@ -39,21 +41,34 @@ function pickBy<T extends Record<K, number>, K extends string>(entries: T[], key
   return entries[0] as T;
 }
 
+/** Made-up activity only while the site is not live: the admin site can also switch it off (0025). */
+const simulating = (): boolean => GS.simulated && !isLive();
+
 function simDrop(): void {
-  if (!GS.simulated) return;                                       // the admin site can switch the made-up activity off (0025)
+  if (!simulating()) return;
   const c = pickBy(CASES.map(c => ({ c, w: 1 / Math.sqrt(c.price) })), 'w').c;
   const e = pickBy(c.entries, 'weight');
   pushDrop({ user: randomBot(), item: e.item, source: c.name });
+  drops[0]!.sim = true;
 }
 
 function simBet(): void {
-  if (!GS.simulated) return;
+  if (!simulating()) return;
   const games = ['Crash', 'Mines', 'Upgrade', 'Cases', 'Battles', 'Double', 'Plinko', 'Coinflip'];
   const game = games[Math.floor(Math.random() * games.length)] as string;
   const amount = Math.round(Math.exp(rnd(-1.5, 5)) * 100) / 100;
   const lost = Math.random() < 0.5;
   const multi = lost ? 0 : Math.round((1 + Math.pow(Math.random(), 3) * (Math.random() < 0.05 ? 60 : 6)) * 100) / 100;
   pushBet({ user: randomBot(), game, amount, multi, payout: Math.round(amount * multi * 100) / 100 });
+  bets[0]!.sim = true;
+}
+
+/** Live play switched on: take every made-up drop and bet out, and let the strip and the Home page redraw. */
+export function dropSimulated(): void {
+  const keep = <T extends { sim?: boolean }>(list: T[]): void => { const real = list.filter(x => !x.sim); list.length = 0; list.push(...real); };
+  if (!drops.some(d => d.sim) && !bets.some(b => b.sim)) return;
+  keep(drops); keep(bets);
+  emit('feed-reset', null);
 }
 
 export function startFeed(): void {
@@ -62,8 +77,11 @@ export function startFeed(): void {
     const show = (): void => { const item = ITEM[d.itemId]; if (item) pushDrop({ user: d.user, item, source: d.source }, true); };
     if (ITEM[d.itemId]) show(); else void ensureItems([d.itemId]).then(show);       // an item from an upgrade is not bundled: fetch it first
   });
-  for (let i = 0; i < 16; i++) simDrop();
-  for (let i = 0; i < 14; i++) simBet();
+  on('live', () => { if (isLive()) dropSimulated(); });
+  if (!backendEnabled()) {                                          // with a database, wait: live play is about to switch on
+    for (let i = 0; i < 16; i++) simDrop();
+    for (let i = 0; i < 14; i++) simBet();
+  }
   setInterval(simDrop, 2300);
   setInterval(simBet, 1600);
 }

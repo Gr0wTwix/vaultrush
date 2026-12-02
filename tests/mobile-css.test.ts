@@ -4,8 +4,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const games = readFileSync(new URL('../src/css/games.css', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../src/css/app.css', import.meta.url), 'utf8');
+// Line endings depend on the checkout (Windows converts them), so the patterns below always see plain newlines.
+const read = (f: string): string => readFileSync(new URL(`../src/css/${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const games = read('games.css');
+const app = read('app.css');
 
 describe('the phone styles', () => {
   it('the board wrapper makes no box on wide screens, so the battle rows lay out as before', () => {

@@ -150,7 +150,7 @@ The **Game settings** page (`config.view` to look, `config.edit` to change). The
 | Open lobbies per player | 3 battles, 5 coinflips | 1 to 10, 1 to 20 | Creating one more is refused |
 | House bots | on for battles and coinflip | on / off each | With bots off the database refuses a bot and the page hides "Call bot" in live games: players wait for real opponents |
 | Bot names | the 20 built-in names | 3 to 100 names | The database accepts only these names for bots, and the page picks bots from them. A **new** name may not be a real player's name, so a bot never passes for a player |
-| Simulated activity | on | on / off | Off: the "live drops" ticker and the bet feed show only what real players do |
+| Simulated activity | on | on / off | Only used when the game site runs without the database: made-up drops and bets in the ticker and the bet feed. While live play is on the feed shows only real players, whatever this says |
 
 **Not a setting, on purpose: the house edge.** The page lists it for information (Crash 3%, Double about 6.7%, Upgrade 5%, Plinko and Mines 3%, case returns per case on the Catalogue page; Coinflip 3% (the winner gets 1.94× the stake); battles return what the cases return, since the pot is the value of the items pulled. Corrected 2026-11-25: the first version of this page said coinflip and battles had no edge). It is part of the game maths that the fairness pages let players check, so changing it is a code change with its own review.
 

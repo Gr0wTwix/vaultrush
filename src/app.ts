@@ -121,6 +121,8 @@ function initChatDock() {
     dock.classList.toggle('on', open);
     dock.title = open ? 'Hide chat' : 'Show chat';
     badge.hidden = !unread; badge.textContent = unread > 9 ? '9+' : String(unread);
+    const top = document.getElementById('chatBtn');                  // phones: the floating button is hidden, the top-bar button carries the count
+    if (top) top.dataset.unread = unread ? badge.textContent : '';
   };
   dock.onclick = () => {
     sfx.click();
@@ -212,11 +214,15 @@ function dropChip(d) {
 
 function renderTicker() {
   const track = $('#tickerTrack');
-  track.innerHTML = drops.slice(0, 12).map(dropChip).join('');
+  const EMPTY = '<span class="ticker-empty muted small">No drops yet. Open a case to be the first.</span>';
+  const fill = () => { track.innerHTML = drops.slice(0, 12).map(dropChip).join('') || EMPTY; };
+  fill();
+  on('feed-reset', fill);                                          // made-up drops removed when live play switched on
   // New drops wait while the pointer is over the strip, so the chip you're about to click doesn't slide away.
   let hovering = false; const queue = [];
   const push = d => {
     const el = h(dropChip(d)); el.classList.add('drop-in');
+    track.querySelector('.ticker-empty')?.remove();
     track.prepend(el);
     while (track.children.length > 12) track.lastElementChild.remove();
   };

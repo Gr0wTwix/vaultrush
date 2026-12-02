@@ -38,8 +38,8 @@ const config: Page = {
         <div class="row wrap"><label class="chk"><input type="checkbox" id="cBotB" ${s.bots_battles ? 'checked' : ''} ${dis}> Bots can fill seats in live battles</label>
           <label class="chk"><input type="checkbox" id="cBotF" ${s.bots_coinflip ? 'checked' : ''} ${dis}> A bot can take the other side of a live coinflip</label></div>
         <label for="cNames">Bot names (separated by commas; 3 to 100; a new name may not be a real player's name)</label><textarea id="cNames" rows="3" ${dis}>${esc(s.bot_names.join(', '))}</textarea>
-        <div class="row wrap"><label class="chk"><input type="checkbox" id="cSim" ${s.simulated_activity ? 'checked' : ''} ${dis}> Show simulated activity (made-up live drops and bets in the feed, so the site looks busy)</label></div>
-        <p class="muted small">With bots off, players wait for real opponents. With simulated activity off, the feed shows only what real players do.</p></section>
+        <div class="row wrap"><label class="chk"><input type="checkbox" id="cSim" ${s.simulated_activity ? 'checked' : ''} ${dis}> Show simulated activity when the game site runs without the database (made-up drops and bets; never next to real players)</label></div>
+        <p class="muted small">With bots off, players wait for real opponents. While live play is on, the feed always shows only what real players do.</p></section>
       ${canEdit ? '<div class="row"><button class="btn primary" id="cSave">Save game settings…</button></div><p class="err" id="cErr" role="alert"></p>' : ''}
       <section class="block"><h2>House edge (information)</h2><p class="muted small">Not a setting: the edge is part of the game maths that the fairness pages let players check. Changing it is a code change with its own review.</p>
         <div class="tablewrap"><table class="grid"><tbody>${EDGE.map(([g, t]) => `<tr><td>${esc(g)}</td><td class="muted small">${esc(t)}</td></tr>`).join('')}</tbody></table></div></section>`;

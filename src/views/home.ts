@@ -4,6 +4,7 @@ import { state, save, on, levelFromXp, xpForLevel, isAuthed } from '../state.js'
 import { riskBadge, $, $$, esc, fmt, money, icon, avatar, caseArt, itemArt, guestCard } from '../ui.js';
 import { eyeBtn } from '../preview.js';
 import { applyUi } from '../account.js';
+import { isLive } from '../live.js';
 
 // [href, icon, name, tagline, hook, css class]
 const GAMES = [
@@ -26,10 +27,17 @@ const HOW = [
 ];
 const FAQ = [
   ['Is Vaultrush a real-money site?', 'No. Vaultrush is a play-money demo. Coins have no cash value and cannot be bought or withdrawn.'],
-  ['Are the collectibles real CS2 or Rust skins?', 'No. These are original virtual collectibles created for the Vaultrush demo, not transferable CS2 or Rust inventory items.'],
+  ['Are the skins real?', 'They carry the names, pictures and market prices of real Counter-Strike 2 skins, but here they are play-money collectibles: they cannot be withdrawn, traded or sold.'],
   ['Where can I see the odds?', 'Open a case to inspect its listed items, drop chances and ticket ranges before using play coins.'],
-  ['How do I check a result is fair?', 'Before you play, the site shows the hash of a secret server seed. When you rotate seeds the secret is revealed, and the Fairness page recomputes every bet made with it. In this demo the seeds live in your browser, so it shows the method rather than a trusted third party.'],
-  ['Are the other players and the chat real?', 'No. The live drops, live bets, open battles, coin rain and chat messages are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
+];
+/** The two answers that depend on whether the site is connected to its database (live) or running in this browser only. */
+const faq = (live: boolean): string[][] => [...FAQ,
+  ['How do I check a result is fair?', live
+    ? 'Before you play, the site shows the hash of a secret server seed kept by the database. When you rotate seeds the secret is revealed, and the Fairness page recomputes every bet made with it.'
+    : 'Before you play, the site shows the hash of a secret server seed. When you rotate seeds the secret is revealed, and the Fairness page recomputes every bet made with it. Without the database the seeds live in your browser, so it shows the method rather than a trusted third party.'],
+  ['Are the other players and the chat real?', live
+    ? 'Yes. The chat, the Crash and Double rounds, battles, coinflips, drops and bets come from real players, all with play money. Bots that fill empty battle seats are marked BOT.'
+    : 'Not right now: the site cannot reach its database, so the live drops, bets, open battles, coin rain and chat are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
 ];
 
 export function betRow(b) {
@@ -40,6 +48,7 @@ export function betRow(b) {
 const legends = [...ITEMS].sort((a, b) => b.value - a.value).slice(0, 5);
 
 export function render(el) {
+  const live = isLive();
   const featured = [0, 3, 6, 10, 14].map(i => CASES[i % CASES.length]);
   const slides = [
     { cls: 's-vault', eyebrow: `${icon('bolt')} Play-money skin arena`, title: 'Open. Battle.<br><span class="grad">Rush the vault.</span>', text: 'Cases, battles, crash, upgrades and mines. Every result can be re-checked, and you start with 100 free coins.',
@@ -67,7 +76,7 @@ export function render(el) {
     </section>` : guestCard('You are browsing as a guest', 'Create a free account to play. Free coins, crates and rewards, bets and your own stats need an account.')}
 
     <section class="hm-car" id="car" role="region" aria-roledescription="carousel" aria-label="Featured">
-      ${slides.map((s, i) => `<article class="hm-slide ${s.cls} ${i ? '' : 'on'}"><div class="hm-copy"><span class="eyebrow">${s.eyebrow}</span><h1>${s.title}</h1><p>${s.text}</p><div class="hero-cta">${s.cta}</div></div><div class="hm-art">${s.art}</div></article>`).join('')}
+      ${slides.map((s, i) => `<article class="hm-slide ${s.cls} ${i ? '' : 'on'}"><div class="hm-copy"><span class="eyebrow">${s.eyebrow}</span><h${i ? 2 : 1} class="hm-title">${s.title}</h${i ? 2 : 1}><p>${s.text}</p><div class="hero-cta">${s.cta}</div></div><div class="hm-art">${s.art}</div></article>`).join('')}
       <button class="hm-nav prev" aria-label="Previous slide">‹</button><button class="hm-nav next" aria-label="Next slide">›</button>
       <button type="button" class="hm-pause" id="hmPause" aria-pressed="false" aria-label="Pause slideshow"><span aria-hidden="true">❚❚</span></button>
       <div class="hm-dots">${slides.map((_, i) => `<button class="${i ? '' : 'on'}" aria-label="Slide ${i + 1}" ${i ? '' : 'aria-current="true"'}></button>`).join('')}</div>
@@ -93,7 +102,7 @@ export function render(el) {
 
     <section class="hm-two">
       <div class="panel">
-        <div class="panel-head"><h2>Highlights</h2><span class="muted small">Biggest recent drops <span class="tag demo">Demo</span></span></div>
+        <div class="panel-head"><h2>Highlights</h2><span class="muted small">Biggest recent drops${live ? '' : ' <span class="tag demo">Demo</span>'}</span></div>
         <div class="hl-list" id="hl"></div>
       </div>
       <div class="hm-events">
@@ -110,17 +119,17 @@ export function render(el) {
     </section>
 
     <div class="panel">
-      <div class="panel-head"><h2>Live bets <span class="tag demo">Demo activity</span></h2><div class="tabs" id="betTabs"><button class="tab active" data-f="all">All bets</button><button class="tab" data-f="high">High rollers</button><button class="tab" data-f="lucky">Lucky wins</button><button class="tab" data-f="mine">My bets</button></div></div>
+      <div class="panel-head"><h2>Live bets${live ? '' : ' <span class="tag demo">Demo activity</span>'}</h2><div class="tabs" id="betTabs"><button class="tab active" data-f="all">All bets</button><button class="tab" data-f="high">High rollers</button><button class="tab" data-f="lucky">Lucky wins</button><button class="tab" data-f="mine">My bets</button></div></div>
       <div class="table-wrap"><table class="bets"><thead><tr><th>Game</th><th>User</th><th>Bet</th><th>Multi</th><th>Payout</th></tr></thead><tbody id="betRows"></tbody></table></div>
     </div>
     <section class="hm-info">
       <div class="panel hm-faq"><div class="panel-head"><h2>Questions</h2><span class="muted small">About this demo</span></div>
-        ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+        ${faq(live).map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       <div class="hm-community">
         <img src="assets/home/community.webp" alt="" loading="lazy" decoding="async">
         <span class="eyebrow">${icon('chat')} Live chat</span>
         <h2>Join the conversation.</h2>
-        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone. Chat messages and the other players are simulated demo activity.</p>
+        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : ' Right now the chat and the other players are simulated demo activity.'}</p>
         <button class="btn btn-primary btn-lg" id="openChat">Open chat</button>
       </div>
     </section>`;
@@ -170,6 +179,6 @@ export function render(el) {
     document.body.classList.add('chat-open');
     setTimeout(() => $('#chatInput')?.focus(), 50);
   };
-  const offBet = on('bet', draw), offDrop = on('drop', drawHl);
-  return () => { clearInterval(timer); offBet(); offDrop(); };
+  const offBet = on('bet', draw), offDrop = on('drop', drawHl), offReset = on('feed-reset', () => { draw(); drawHl(); });
+  return () => { clearInterval(timer); offBet(); offDrop(); offReset(); };
 }

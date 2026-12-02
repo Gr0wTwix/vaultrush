@@ -95,5 +95,5 @@ export interface Payout { id: number; amount: number; at: number; decision: 'app
 export interface AmlState { alerts: AmlAlert[]; payouts: Payout[]; seq: number }
 
 // ---- live feed ----
-export interface Drop { user: string; item: Item; source: string; at: number }
-export interface LiveBet { user: string; game: string; amount: number; multi: number; payout: number; mine?: boolean; at: number }
+export interface Drop { user: string; item: Item; source: string; at: number; sim?: boolean }
+export interface LiveBet { user: string; game: string; amount: number; multi: number; payout: number; mine?: boolean; at: number; sim?: boolean }

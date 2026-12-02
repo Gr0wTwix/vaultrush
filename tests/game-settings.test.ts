@@ -38,8 +38,9 @@ describe('game settings on the game site', () => {
   it('the pages read the settings instead of their own copies', () => {
     expect(src('views/crash.ts')).not.toMatch(/const WAIT_MS/); expect(src('views/crash.ts')).toMatch(/GS\.crashBetMs/);
     expect(src('views/double.ts')).not.toMatch(/const BET_MS/); expect(src('views/double.ts')).toMatch(/GS\.doubleBetMs/);
-    expect(src('feed.ts')).toMatch(/function simDrop\(\): void \{\s*if \(!GS\.simulated\) return;/);
-    expect(src('feed.ts')).toMatch(/function simBet\(\): void \{\s*if \(!GS\.simulated\) return;/);
+    expect(src('feed.ts')).toMatch(/const simulating = \(\): boolean => GS\.simulated && !isLive\(\);/);   // the admin switch, and never while live
+    expect(src('feed.ts')).toMatch(/function simDrop\(\): void \{\s*if \(!simulating\(\)\) return;/);
+    expect(src('feed.ts')).toMatch(/function simBet\(\): void \{\s*if \(!simulating\(\)\) return;/);
     expect(src('views/battles.ts')).toMatch(/b\.live && !GS\.botsBattles/);
     expect(src('views/coinflip.ts')).toMatch(/g\.mine && \(!g\.live \|\| GS\.botsCoinflip\)/);
   });

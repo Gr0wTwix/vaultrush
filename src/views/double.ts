@@ -20,6 +20,8 @@ const history = [];           // last rolls (shared across visits)
 const seenRounds = new Set<number>();   // shared rounds already added to the history
 let pool = 180.5;             // Triple Green pool
 export const getPool = () => pool;
+/** The pot is a browser-only feature: the database does not keep or pay it, so it is shown only without the server wallet and shared rounds. */
+export const potOn = (): boolean => !serverWallet() && !roundsOn();
 // Other players keep betting while you are elsewhere, so the pool creeps up in the background.
 setInterval(() => { pool = Math.round((pool + Math.random() * 0.6) * 100) / 100; }, 3000);
 let greenStreak = [];         // [{ mine, total }] for consecutive green rounds
@@ -47,6 +49,7 @@ export function render(el) {
   let alive = true, timer = 0, raf = 0, phase = 'betting', phaseStart = performance.now();
   let bets: Record<string, DoubleBet[]> = {}, myBets: Record<string, number> = {}, lastBet = null, landIndex = 2 * DOUBLE_TILES, pendingN = null;
   const LIVE = roundsOn();               // one shared round run by the server, with everyone's bets, instead of a solo round with simulated players
+  const POT = potOn();
   let round: Round | null = null, rbets: RoundBet[] = [], stops: (() => void)[] = [], rtimer = 0, rolledId = 0, settledId = 0;
 
   const glyph = c => `<svg viewBox="0 0 24 24" aria-hidden="true">${GLYPH[c]}</svg>`;
@@ -55,7 +58,7 @@ export function render(el) {
   el.innerHTML = `
     <section class="panel dbl-head">
       <div class="dbl-title"><span class="dbl-badge">${icon('double')}</span><div><h1>Double</h1><span>Classic roulette</span></div></div>
-      <div class="dbl-pot"><span class="muted small">Triple Green pot</span><b id="pool"></b><div class="greens" id="streak" title="Green streak"></div></div>
+      ${POT ? '<div class="dbl-pot"><span class="muted small">Triple Green pot</span><b id="pool"></b><div class="greens" id="streak" title="Green streak"></div></div>' : ''}
       <div class="dbl-tools"><button class="icon-btn" id="dSound" aria-label="Toggle sound">${icon(state.muted ? 'mute' : 'sound')}</button><a class="icon-btn" href="#/fair" aria-label="Fairness">${icon('fair')}</a></div>
     </section>
     <section class="panel dbl-main">
@@ -99,8 +102,10 @@ export function render(el) {
   };
 
   const drawTop = () => {
-    $('#pool', el).innerHTML = money(pool);
-    $('#streak', el).innerHTML = [0, 1, 2].map(i => `<i class="${i < greenStreak.length ? 'on' : ''}"></i>`).join('');
+    if (POT) {
+      $('#pool', el).innerHTML = money(pool);
+      $('#streak', el).innerHTML = [0, 1, 2].map(i => `<i class="${i < greenStreak.length ? 'on' : ''}"></i>`).join('');
+    }
     // a bait result shows the hook (with its colour as a small dot); every other result shows its colour
     $('#hist', el).innerHTML = history.slice(0, 10).map(n => { const ch = chipOf(n); return `<span class="hdot ${ch.kind}${ch.kind === 'bait' ? ` c-${ch.color}` : ''}" title="${ch.title}">${glyph(ch.kind)}${ch.kind === 'bait' ? '<i class="hd-c"></i>' : ''}</span>`; }).join('') || '<span class="muted small">No rounds yet</span>';
     const c = laneCounts(history.slice(0, 100));
@@ -218,15 +223,14 @@ export function render(el) {
       $(`.lane-${k}`, el).classList.add(w ? 'won' : 'lost');
       (bets[k] || []).forEach(b => { b.result = w ? 'won' : 'lost'; });
     });
-    // Triple Green pool
-    if (n === 0) {
+    // Triple Green pool (browser-only play)
+    if (POT && n === 0) {
       const greens = bets.green || [];
       greenStreak.push({ mine: myGreen, total: greens.reduce((s, b) => s + b.amount, 0) });
       if (greenStreak.length >= 3) {
         const mine = greenStreak.reduce((s, g) => s + g.mine, 0), total = greenStreak.reduce((s, g) => s + g.total, 0);
         const share = total ? round2((pool * mine) / total) : 0;
-        if (share > 0 && serverWallet()) toast('Triple Green! The pot is a demo and pays nothing yet.');
-        else if (share > 0) { credit(share); toast(`Triple Green! Pool share +${fmt(share)}`, 'win'); confetti('#3dffa0'); }
+        if (share > 0) { credit(share); toast(`Triple Green! Pool share +${fmt(share)}`, 'win'); confetti('#3dffa0'); }
         else toast(`Triple Green! ${fmt(pool)} paid to green players`);
         pool = 150; greenStreak = [];
       }
@@ -297,17 +301,6 @@ export function render(el) {
       rows.forEach(upsertBet); applyBets();
       let won = 0, staked = 0;
       for (const b of rbets) if (b.user_id === liveMe()) { staked += b.amount; won += b.locked; payBet(b); recordFinished(b, 'Double'); }
-      const greens = bets.green || [], myGreen = myBets.green || 0;
-      if (n === 0) {                                                       // Triple Green (the pool itself is still a local simulation)
-        greenStreak.push({ mine: myGreen, total: greens.reduce((a, b) => a + b.amount, 0) });
-        if (greenStreak.length >= 3) {
-          const mine = greenStreak.reduce((a, g) => a + g.mine, 0), total = greenStreak.reduce((a, g) => a + g.total, 0);
-          const share = total ? round2((pool * mine) / total) : 0;
-          if (share > 0 && serverWallet()) toast('Triple Green! The pot is a demo and pays nothing yet.');
-          else if (share > 0) { credit(share); toast(`Triple Green! Pool share +${fmt(share)}`, 'win'); confetti('#3dffa0'); } else toast(`Triple Green! ${fmt(pool)} paid to green players`);
-          pool = 150; greenStreak = [];
-        }
-      } else greenStreak = [];
       if (won > staked && staked) { sfx.win(); toast(`+${fmt(won)}`, 'win'); } else if (staked) sfx.lose();
       drawTop();
     }).catch(() => {});

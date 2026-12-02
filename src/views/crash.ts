@@ -23,7 +23,7 @@ export function render(el) {
 
   el.innerHTML = `
     <div class="page-head"><h1>${icon('crash')} Crash</h1></div>
-    <div class="crash-layout">
+    <div class="crash-wrap"><div class="crash-layout">
       <div class="panel controls">
         ${amountField('amt', 1)}
         <div class="field"><label>Auto cash-out</label><div class="amount"><input id="auto" type="number" min="1.01" step="0.01" placeholder="Off"><button data-q="1.5">1.5×</button><button data-q="2">2×</button><button data-q="10">10×</button></div></div>
@@ -39,7 +39,7 @@ export function render(el) {
         <div class="panel-head"><h2>Players</h2><span class="muted small" id="pcount"></span></div>
         <div id="plist" class="plist"></div>
       </div>
-    </div>`;
+    </div></div>`;
 
   const cv = $('#cv', el), ctx = cv.getContext('2d');
   const multEl = $('#mult', el), act = $('#actBtn', el), hint = $('#hint', el);

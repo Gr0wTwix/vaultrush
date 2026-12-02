@@ -16,7 +16,7 @@ An original skin-game site: case opening, case battles, Crash, Double, Plinko, M
 **Games**
 - **Cases**: 50 cases built from 14,411 real CS2 skins, open 1 to 6 at once, a normal and a fast spin, ticket ranges shown for every item.
 - **Case battles**: 6 formats (including 2v2 and 3v3), 7 modes, house bots to fill seats.
-- **Crash** with partial cash-outs and auto cash-out, **Double** with the Triple Green pot, **Plinko** (3 risks, 8 to 16 rows), **Mines** (4×4 to 8×8), **Coinflip** and **Upgrade** (under/over, any skin as the target).
+- **Crash** with partial cash-outs and auto cash-out, **Double** (with a Triple Green pot in browser-only play), **Plinko** (3 risks, 8 to 16 rows), **Mines** (4×4 to 8×8), **Coinflip** and **Upgrade** (under/over, any skin as the target).
 
 **Fairness**
 - Every result is provably fair (HMAC-SHA256 server seed, client seed and nonce) and can be re-checked on the Fairness page.

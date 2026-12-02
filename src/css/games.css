@@ -378,6 +378,7 @@ button.mini-case:hover { box-shadow: 0 0 0 2px var(--line2); }
 .up-king .k-mult { font: 800 13px var(--display); color: var(--green); }
 /* chat pool promo */
 .pool-promo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 10px 0; padding: 10px 12px; border-radius: 12px; color: var(--text); background: linear-gradient(135deg, rgba(61,255,160,.16), rgba(143,107,255,.14)); border: 1px solid rgba(61,255,160,.35); }
+.pool-promo[hidden] { display: none; }
 .pool-promo > div { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); }
 .pool-promo > div > b { color: var(--green); font: 800 13px var(--display); }
 .pool-promo .money { color: var(--text); }
@@ -526,7 +527,7 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 .dbl-amt { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; min-width: 190px; border-radius: 11px; background: var(--panel2); border: 1px solid var(--line); }
 .dbl-amt:focus-within { border-color: var(--accent); }
 .dbl-amt input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 2px; font: 700 15px var(--body); width: 90px; }
-.dbl-chips { display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
+.dbl-chips { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; align-items: center; gap: 4px; padding: 3px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
 .dbtn { border: 0; height: 32px; min-width: 40px; padding: 0 11px; border-radius: 8px; background: transparent; color: var(--text); font: 700 13px var(--display); cursor: pointer; display: grid; place-items: center; transition: background .15s, color .15s, transform .1s; }
 .dbtn:hover { background: var(--panel3); }
 .dbtn:active { transform: translateY(1px); }

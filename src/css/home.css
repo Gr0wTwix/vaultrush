@@ -19,7 +19,7 @@
 .s-mines { background: radial-gradient(520px 320px at 82% 50%, rgba(51,214,255,.2), transparent 70%), linear-gradient(135deg, #0c2230, #0c1220 62%); }
 .s-fair { background: radial-gradient(520px 320px at 82% 50%, rgba(61,255,160,.18), transparent 70%), linear-gradient(135deg, #0d2a22, #0c1220 62%); }
 .hm-copy { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 12px; }
-.hm-copy h1 { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.05; font-weight: 800; }
+.hm-copy .hm-title { font-size: clamp(28px, 3.6vw, 44px); line-height: 1.05; font-weight: 800; }
 .hm-copy p { margin: 0; color: var(--muted); max-width: 460px; font-size: 15px; }
 .grad.gold { background: linear-gradient(90deg, #ffe27a, #ff9f1c); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hm-art { position: relative; z-index: 1; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: space-evenly; gap: 14px; }
@@ -92,8 +92,11 @@
 .hm-car { container-type: inline-size; container-name: hmcar; }
 @container hmcar (max-width: 900px) {
   .hm-slide { grid-template-columns: 1fr 1fr; padding: 22px 54px 40px 56px; gap: 12px; }
-  .hm-copy { gap: 8px; } .hm-copy h1 { font-size: 28px; } .hm-copy p { font-size: 13px; } .hm-copy .btn-lg { padding: 10px 16px; font-size: 14px; }
+  .hm-copy { gap: 8px; } .hm-copy .hm-title { font-size: 28px; } .hm-copy p { font-size: 13px; } .hm-copy .btn-lg { padding: 10px 16px; font-size: 14px; }
 }
+/* Phones: one column across the full width (the picture is hidden), so the text and buttons stay clear of the slide dots. */
+@container hmcar (max-width: 560px) { .hm-slide { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 50px; } }
+@media (max-width: 560px) { .hm-car { height: 340px; } }
 
 /* ===== 3D game art, how it works, FAQ, community ===== */
 .hm-game { min-height: 292px; }
