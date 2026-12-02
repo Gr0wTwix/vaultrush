@@ -108,3 +108,6 @@ export const randomBot = (exclude: string[] = []): string => {
   const pool = BOTS.filter(b => !exclude.includes(b));
   return pool[Math.floor(Math.random() * pool.length)] as string;
 };
+
+/** The level cases: one free case every 10 levels (shown on the Rewards page and in the account window). */
+export const LEVEL_CASES: [number, string][] = [[10, 'starter'], [20, 'neon'], [30, 'charmed'], [40, 'sniper'], [50, 'blade'], [60, 'high']];

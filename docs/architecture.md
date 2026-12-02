@@ -25,6 +25,8 @@ src/
   flags.ts          feature flags from the admin site: flag('name')
   footer.ts         the site footer (operator, disclaimers, 18+ strip, link columns)
   rounds.ts         shared Crash and Double rounds (clock, bets, pay-once)
+  boot.ts           the start-up answers in one call (0034), handed to each sync once; falls back to each part's own function
+  pot.ts            the Triple Green pot of Double (browser-only play), kept apart so the chat can show it without loading the Double page
   wallet.ts         the server wallet on the page: mirror, held payouts, calls for every game and reward (see server-wallet.md)
   battle-math.ts    who wins each battle mode (shared by the page and the tests; ported to SQL)
   server-bets.ts    maps a database-made bet to the browser verifier
@@ -49,7 +51,7 @@ src/
   splash.ts         removes the loading screen (drawn by index.html itself) once the first page is drawn, after at least 0.9 s
   art.ts            an item's picture (Valve's image address; a grey tile when it is missing)
   ui.ts             shared UI helpers: money, item cards, case pictures, the reel, dialogs
-  views/            one module per page (home, cases, battles, crash, double, ...)
+  views/            one module per page (home, cases, battles, crash, double, ...); every page except Home is its own file, loaded when first opened
   css/              app.css plus one file per area; compliance.css holds auth, limits, KYC, overview
 supabase/
   migrations/0001_core.sql   schema, row-level security, functions
@@ -69,6 +71,7 @@ supabase/
   migrations/0016_ops_events.sql   operator alerts (pg_net to an n8n webhook) and ops_daily_report(); off until switched on; see n8n.md
   migrations/0017_bet_caps.sql   verification only above 10,000 coins: stake caps 10,000 / 25,000 / 50,000 and the live games' limit 50,000; see compliance.md
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
+  migrations/0034_boot_and_signals.sql  boot_public(): the six start-up answers in one call; empty change signals on the private topic 'public-signals' for visitors
   migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
   migrations/0032_health_rounds.sql  the health check no longer counts idle rounds as stuck
   migrations/0031_dev_tools.sql      developer tools, feature flags, the migration list as a table; see admin-site.md
@@ -135,6 +138,8 @@ A visitor never reads a table that holds account ids. `live.ts` and `rounds.ts` 
 
 Without a database, or with one that has not run `0033`, the visitor's probe fails and the site stays simulated (bot chat, local rounds); the chat shows "Connecting to the live chat…" for up to 6 seconds before it falls back.
 
+**Change signals (0034).** Visitors may not read the tables with account ids, so their pages read through the `public_*` functions. Instead of asking every few seconds, they listen on the private Realtime topic `public-signals`: the database sends an empty broadcast (`chat`, `bets` or `lobbies`) whenever those rows change, and `pollChanges()` then asks right away (at most every 0.7 seconds, bursts merged). While signals arrive the regular asking slows to every 15 seconds as a safety net; coming back to a hidden tab asks at once. Anyone may listen on the topic, only the database may send to it (Realtime's RLS on `realtime.messages`), and the signal carries no data. Without `0034` the channel is refused and the pages keep asking on their usual clock.
+
 The online count comes from presence on the shared channel. A visitor is not tracked, so in a room with no players the count arrives once, right after joining, often before the chat listens; `onOnline()` therefore hands a late listener the last count straight away (the chat shows at least 1, the visitor themself).
 
 With the server wallet on, every stake passes `wallet_gate()` in the database (age, self-exclusion, cool-off, max bet, verification-tier cap, wager, loss and play-time limits): that is the single bet gate. In the browser-only fallback a bet passes through `betBlockReason()` in `rg.ts` instead, with the same rules.
@@ -147,7 +152,7 @@ With the server wallet on, every stake passes `wallet_gate()` in the database (a
 
 - **A new game or action:** take the wager with `debit()` (it applies every gate), pay out with `credit()`, log bonuses with `grant()`. Put `data-needs-auth="bet"` (or another kind) on its button.
 - **A new stored setting:** add it to `newGameState()` and `GameState` (`types.ts`). `load()` merges saved data over the defaults, so old saves keep working.
-- **A new page:** add a module under `views/`, import it in `app.ts`, add a route to `ROUTES`. Note the Race page route is `#/leaderboard`.
+- **A new page:** add a module under `views/` and a route to `ROUTES` in `app.ts` whose loader imports it (`() => import('./views/x.js').then(m => m.render)`), so the page is its own file. A newer navigation wins over a page still loading; if a page file is missing after a deploy, the router reloads once. Do not import a page module from shared code (that pulls it into the main file): move what is shared out, as `pot.ts` and `LEVEL_CASES` in `data.ts` were. Note the Race page route is `#/leaderboard`.
 
 ## Assets (pictures)
 

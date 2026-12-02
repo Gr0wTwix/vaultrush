@@ -2,6 +2,7 @@
 // asks the database for the live catalogue, fetches any item it does not know yet, and swaps the cases in place. If anything fails (no backend,
 // an older database, offline) the bundled cases stay, which are the same as the database's until someone edits a case in the admin site.
 import { backendEnabled, call } from './backend.js';
+import { fromBoot } from './boot.js';
 import { ensureItems } from './catalogue.js';
 import { applyCatalogue, type PublishedCase } from './data.js';
 
@@ -11,7 +12,7 @@ let applied = '';
 export async function syncCatalogue(): Promise<boolean> {
   if (!backendEnabled()) return false;
   try {
-    const pub = await call<{ cases: PublishedCase[] }>('catalogue_public');
+    const pub = (await fromBoot<{ cases: PublishedCase[] }>('catalogue')) ?? await call<{ cases: PublishedCase[] }>('catalogue_public');
     const list = pub?.cases ?? [];
     const sig = list.map(c => `${c.id}:${c.version}`).join(',');
     if (!list.length || sig === applied) return false;

@@ -117,16 +117,54 @@ type Change<T> = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: T) => void;
 /** Subscribe to every change of a table (row-level security still decides what this player may see). */
 export const watchTable = <T>(table: string, cb: Change<T>): Promise<() => void> => watch<T>(table, cb);
 
+// ---- change signals for visitors (0034) ----------------------------------------------------------------------------------------
+// The database sends an empty broadcast ('chat', 'bets' or 'lobbies') on the private topic 'public-signals' whenever those rows change. A visitor's
+// page then asks right away instead of waiting for its clock, and while signals arrive the clock slows down to a safety net. The signal carries
+// no data; what the page shows still comes only from the id-free public_* functions. Without 0034 the channel is refused and nothing changes.
+export type SignalKind = 'chat' | 'bets' | 'lobbies';
+const kickers: Record<SignalKind, Set<() => void>> = { chat: new Set(), bets: new Set(), lobbies: new Set() };
+let signals: any = null, signalsOn = false;
+/** While signals arrive, a visitor's page still asks this often, in case one is lost. */
+export const SIGNAL_POLL_MS = 15_000;
+const kickAll = (): void => { for (const set of Object.values(kickers)) set.forEach(f => f()); };
+function startSignals(): void {
+  if (signals || me || !live) return;
+  void getClient().then(c => {
+    if (signals || me || !live) return;
+    const ch = c.channel('public-signals', { config: { private: true } });
+    for (const k of Object.keys(kickers) as SignalKind[]) ch.on('broadcast', { event: k }, () => kickers[k].forEach(f => f()));
+    signals = ch;
+    ch.subscribe((status: string) => {
+      if (signals !== ch) return;
+      const on = status === 'SUBSCRIBED';
+      if (on !== signalsOn) { signalsOn = on; if (on) kickAll(); }      // just connected: catch up once
+    });
+  }).catch(() => { /* no signals: the pages keep asking on their own clock */ });
+}
+function stopSignals(): void {
+  const ch = signals; signals = null; signalsOn = false;
+  if (ch) void getClient().then(c => c.removeChannel(ch)).catch(() => {});
+}
+/** Tests: whether the signals are connected. */
+export const signalsConnected = (): boolean => signalsOn;
+
 /**
  * A visitor's stand-in for a realtime feed: ask again every few seconds and report what is new or changed since the last answer. The first answer only
  * sets the starting point (the page has just loaded the same rows itself). `gone` decides whether a row that has disappeared is reported as deleted.
- * Nothing is asked while the tab is hidden.
+ * Nothing is asked while the tab is hidden; coming back asks at once. With a `kind`, a change signal asks at once (at most every 0.7 seconds) and,
+ * while signals arrive, the clock slows to SIGNAL_POLL_MS.
  */
 export function pollChanges<T>(load: () => Promise<T[]>, key: (r: T) => string | number, sig: (r: T) => string, cb: Change<T>, ms: number,
-  gone?: (r: T) => boolean): () => void {
+  gone?: (r: T) => boolean, kind?: SignalKind): () => void {
   let seen: Map<string | number, { s: string; r: T }> | null = null, stopped = false, t: ReturnType<typeof setTimeout> | undefined;
+  let running = false, again = false, lastStart = 0;
+  const wait = (): number => (kind && signalsOn ? Math.max(ms, SIGNAL_POLL_MS) : ms);
+  const schedule = (d: number): void => { clearTimeout(t); if (!stopped) t = setTimeout(() => void step(), d); };
+  const kick = (): void => { if (stopped) return; if (running) again = true; else schedule(Math.max(150, lastStart + 700 - Date.now())); };
+  const onVisible = (): void => { if (typeof document !== 'undefined' && !document.hidden) kick(); };
   const step = async (): Promise<void> => {
     if (stopped) return;
+    running = true; lastStart = Date.now();
     if (typeof document === 'undefined' || !document.hidden) {
       try {
         const rows = await load();
@@ -139,10 +177,17 @@ export function pollChanges<T>(load: () => Promise<T[]>, key: (r: T) => string |
         seen = next;
       } catch { /* asked again next time */ }
     }
-    if (!stopped) t = setTimeout(() => void step(), ms);
+    running = false;
+    if (again) { again = false; schedule(Math.max(150, lastStart + 700 - Date.now())); } else schedule(wait());
   };
+  if (kind) kickers[kind].add(kick);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
   void step();
-  return () => { stopped = true; clearTimeout(t); };
+  return () => {
+    stopped = true; clearTimeout(t);
+    if (kind) kickers[kind].delete(kick);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
+  };
 }
 
 // ---- what a visitor reads (0033): the same rows without account ids ---------------------------------------------------------
@@ -189,7 +234,7 @@ export async function liveBattleSeed(id: string): Promise<string | null> {
   return (data as { server_seed?: string } | null)?.server_seed ?? null;
 }
 export const watchBattles = (cb: Change<LiveBattle>): Promise<() => void> =>
-  me ? watch<LiveBattle>('live_battles', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).battles, b => b.id, battleSig, cb, LOBBY_POLL_MS));
+  me ? watch<LiveBattle>('live_battles', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).battles, b => b.id, battleSig, cb, LOBBY_POLL_MS, undefined, 'lobbies'));
 
 // ---- coinflip -----------------------------------------------------------------------------------------------------
 export const createLiveFlip = (side: string, amount: number) => call<LiveFlip>('create_live_coinflip', { p_side: side, p_amount: amount }).then(tellBalance);
@@ -213,7 +258,7 @@ export async function liveFlipSeed(id: number): Promise<string | null> {
   return (data as { server_seed?: string } | null)?.server_seed ?? null;
 }
 export const watchFlips = (cb: Change<LiveFlip>): Promise<() => void> =>
-  me ? watch<LiveFlip>('live_coinflips', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).flips, f => f.id, flipSig, cb, LOBBY_POLL_MS));
+  me ? watch<LiveFlip>('live_coinflips', cb) : Promise.resolve(pollChanges(async () => (await publicLobbies()).flips, f => f.id, flipSig, cb, LOBBY_POLL_MS, undefined, 'lobbies'));
 
 // ---- chat ---------------------------------------------------------------------------------------------------------
 /** is_staff and removed_at exist once migration 0021 has run; before that they are simply missing. */
@@ -238,7 +283,7 @@ export async function sendChat(body: string): Promise<void> {
 export const CHAT_POLL_MS = 3000;
 export const watchChat = async (cb: (m: ChatRow) => void, onChange?: (m: ChatRow) => void): Promise<() => void> => {
   if (!me) return pollChanges(() => call<ChatRow[]>('public_chat', { p_limit: 30 }).then(r => r ?? []), m => m.id, m => (m.removed_at ? 'removed' : ''),
-    (ev, m) => { if (ev === 'INSERT') cb(m); else if (ev === 'UPDATE') onChange?.(m); }, CHAT_POLL_MS);
+    (ev, m) => { if (ev === 'INSERT') cb(m); else if (ev === 'UPDATE') onChange?.(m); }, CHAT_POLL_MS, undefined, 'chat');
   const c = await getClient();
   const ch = c.channel(`live-chat-${Math.random().toString(36).slice(2, 8)}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p: any) => cb(p.new as ChatRow))
@@ -266,6 +311,7 @@ export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListe
 let joining: Promise<void> | null = null, presenceFor: string | null = null;
 /** Joins the shared channel once per page: two quick calls must not open it twice (a second copy would hear this page's own messages). */
 function startPresence(): Promise<void> {
+  startSignals();                                                     // visitors only: players get changes through Realtime on their own tables
   if (presence) return Promise.resolve();
   joining ??= joinPresence().finally(() => { joining = null; });
   return joining;
@@ -273,6 +319,7 @@ function startPresence(): Promise<void> {
 function dropPresence(): void {
   const ch = presence; presence = null; presenceFor = null; lastOnline = null;
   if (ch) void getClient().then(c => c.removeChannel(ch)).catch(() => {});
+  stopSignals();
 }
 /** A player is counted as online; a visitor only listens (bets, drops and the online count) and is not counted. */
 async function joinPresence(): Promise<void> {

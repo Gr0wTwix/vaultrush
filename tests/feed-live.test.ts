@@ -8,7 +8,7 @@ vi.mock('../src/wallet.js', async importOriginal => ({ ...(await importOriginal<
 
 import { bets, drops, pushBet, startFeed } from '../src/feed.js';
 import { emit, on } from '../src/state.js';
-import { potOn } from '../src/views/double.js';
+import { potOn } from '../src/pot.js';
 
 beforeEach(() => { vi.useFakeTimers(); Object.assign(srv, { live: false, wallet: false, rounds: false }); });
 afterEach(() => { vi.useRealTimers(); });

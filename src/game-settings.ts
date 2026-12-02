@@ -2,6 +2,7 @@
 // bots, simulated activity and the stake limits per game. Loaded at start-up; without a backend (or before 0025) the built-in defaults stay,
 // which are the same values. The database enforces the limits; the page only follows them so it shows the right timers and buttons.
 import { backendEnabled, call } from './backend.js';
+import { fromBoot } from './boot.js';
 import { BOTS } from './data.js';
 
 export const GS = {
@@ -26,7 +27,7 @@ export function applyGameSettings(s: Public): void {
 export async function syncGameSettings(): Promise<boolean> {
   if (!backendEnabled()) return false;
   try {
-    const s = await call<Public>('game_settings_public');
+    const s = (await fromBoot<Public>('game_settings')) ?? await call<Public>('game_settings_public');
     if (!s || !(Number(s.crash_bet_seconds) > 0) || !(Number(s.double_bet_seconds) > 0)) return false;
     applyGameSettings(s);
     return true;

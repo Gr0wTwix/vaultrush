@@ -121,7 +121,7 @@ export const DOCS: Record<string, Doc> = {
       ]],
       ['7. Who can see your data', [
         ['Other players, and visitors who are not signed in, see your username, profile picture, chat messages, your name in live battles, coinflips and Crash and Double rounds (with your bets there), and your bets and drops in the shared feed. Visitors who are not signed in never receive your account number or e-mail address. Turn on Anonymous mode (Account > Options) to hide your name in the feed; it cannot hide it in live chat.',
-          'Service providers act for us: hosting (Vercel), database and authentication (Supabase), sign-in (Google, Steam), fonts (Google Fonts) and, if the operator switches it on, an automation service for operator alerts (n8n), which receives only a player name, a game and amounts, never e-mail addresses. Each applies its own policy.',
+          'Service providers act for us: hosting (Vercel), database and authentication (Supabase), sign-in (Google, Steam), item and profile pictures (the Steam image servers, GitHub, Google) and, if the operator switches it on, an automation service for operator alerts (n8n), which receives only a player name, a game and amounts, never e-mail addresses. Each applies its own policy.',
           'We may share data if the law requires it or to protect people from harm.']
       ]],
       ['8. How long we keep it', [
@@ -165,7 +165,7 @@ export const DOCS: Record<string, Doc> = {
         'No advertising cookies, no analytics or tracking scripts, no social media pixels, and no browser fingerprinting (we do not read your screen, fonts, hardware or similar to identify you). The device marker above is a random code we set, not a fingerprint of your device, and it is never used to follow you on other sites.',
       ]],
       ['4. Third parties', [
-        'Fonts load from Google Fonts. When you choose to sign in with Google or Steam, those services set their own cookies on their own pages under their own policies. Our hosting and database providers may set technical cookies or headers needed to deliver the site.',
+        'The fonts are served by Vaultrush itself. Item pictures load from the Steam image servers and GitHub, and profile pictures from Steam or Google; these requests carry no cookies of ours. When you choose to sign in with Google or Steam, those services set their own cookies on their own pages under their own policies. Our hosting and database providers may set technical cookies or headers needed to deliver the site.',
       ]],
       ['5. Controlling it', [
         'You can clear Vaultrush data in your browser settings (site data). That signs you out and erases browser-only accounts, so download a backup first from Account > Security. Blocking local storage entirely stops the site from remembering you.',

@@ -3,6 +3,7 @@
 // This file makes the page behave to match: a banner, a full-screen message, a "paused" panel. Without a backend nothing is ever switched.
 // Staff (anyone with an admin role) are never held back, so the Owner can always get in to switch things back.
 import { backendEnabled, call } from './backend.js';
+import { fromBoot } from './boot.js';
 import { emit, on } from './state.js';
 import { $, esc, h, modal } from './ui.js';
 
@@ -89,7 +90,7 @@ export function applySiteUi(): void {
 export async function refreshSite(): Promise<boolean> {
   if (!backendEnabled()) return false;
   let next: SiteStatus;
-  try { next = { ...OPEN, ...(await call<SiteStatus>('site_status')) }; } catch { return false; }
+  try { next = { ...OPEN, ...((await fromBoot<SiteStatus>('site')) ?? await call<SiteStatus>('site_status')) }; } catch { return false; }
   if (JSON.stringify(next) === JSON.stringify(cur)) return false;
   const wasOpen = !cur.maintenance || cur.staff;
   cur = next;

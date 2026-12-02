@@ -82,7 +82,7 @@ export const watchRoundBets = (cb: Change<RoundBet>): Promise<() => void> => {
     current = new Set((r?.rounds ?? []).map(Number));
     return (r?.bets ?? []).map(norm);
   }, b => b.id, b => `${b.amount}|${b.riding}|${b.locked}|${b.done}|${b.cashouts.join(',')}`, cb, BET_POLL_MS,
-  b => current.has(b.round_id)));                                     // a bet missing from a round that is still current was cancelled; older rounds simply moved on
+  b => current.has(b.round_id), 'bets'));                              // a bet missing from a round that is still current was cancelled; older rounds simply moved on
 };
 
 // ---- paying this browser what the server says it is owed ----------------------------------------------------------------------

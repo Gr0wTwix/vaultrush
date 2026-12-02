@@ -7,6 +7,7 @@ import { pushBet } from '../feed.js';
 import { $, $$, fmt, money, icon, toast, avatar, esc, confetti, coin } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { serverWallet } from '../wallet.js';
+import { pot, potOn } from '../pot.js';
 import { roundsOn, liveMe } from '../live.js';
 import { addRound, mergeRecent, laneCounts, chipOf, isBait } from '../double-history.js';
 import { advanceRound, serverNow, doubleBet, roundBets, recentRounds, roundSeed, watchRounds, watchRoundBets, payBet, recordFinished, settleLater, normBet, type Round, type RoundBet } from '../rounds.js';
@@ -18,12 +19,6 @@ const TILE_W = 100, GAP = 10, STEP = TILE_W + GAP;
 const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
 const history = [];           // last rolls (shared across visits)
 const seenRounds = new Set<number>();   // shared rounds already added to the history
-let pool = 180.5;             // Triple Green pool
-export const getPool = () => pool;
-/** The pot is a browser-only feature: the database does not keep or pay it, so it is shown only without the server wallet and shared rounds. */
-export const potOn = (): boolean => !serverWallet() && !roundsOn();
-// Other players keep betting while you are elsewhere, so the pool creeps up in the background.
-setInterval(() => { pool = Math.round((pool + Math.random() * 0.6) * 100) / 100; }, 3000);
 let greenStreak = [];         // [{ mine, total }] for consecutive green rounds
 
 // Layered glyphs: a base shape in currentColor plus light/shade facets for depth.
@@ -103,7 +98,7 @@ export function render(el) {
 
   const drawTop = () => {
     if (POT) {
-      $('#pool', el).innerHTML = money(pool);
+      $('#pool', el).innerHTML = money(pot.amount);
       $('#streak', el).innerHTML = [0, 1, 2].map(i => `<i class="${i < greenStreak.length ? 'on' : ''}"></i>`).join('');
     }
     // a bait result shows the hook (with its colour as a small dot); every other result shows its colour
@@ -138,7 +133,7 @@ export function render(el) {
       lastBet = { lane, amount };
       sfx.click();
     }
-    pool = round2(pool + amount * 0.01);
+    pot.amount = round2(pot.amount + amount * 0.01);
     (bets[lane] ||= []);
     const existing = bets[lane].find(b => b.user === user);
     if (existing) existing.amount = round2(existing.amount + amount); else bets[lane].push({ user, amount, mine });
@@ -229,10 +224,10 @@ export function render(el) {
       greenStreak.push({ mine: myGreen, total: greens.reduce((s, b) => s + b.amount, 0) });
       if (greenStreak.length >= 3) {
         const mine = greenStreak.reduce((s, g) => s + g.mine, 0), total = greenStreak.reduce((s, g) => s + g.total, 0);
-        const share = total ? round2((pool * mine) / total) : 0;
+        const share = total ? round2((pot.amount * mine) / total) : 0;
         if (share > 0) { credit(share); toast(`Triple Green! Pool share +${fmt(share)}`, 'win'); confetti('#3dffa0'); }
-        else toast(`Triple Green! ${fmt(pool)} paid to green players`);
-        pool = 150; greenStreak = [];
+        else toast(`Triple Green! ${fmt(pot.amount)} paid to green players`);
+        pot.amount = 150; greenStreak = [];
       }
     } else greenStreak = [];
     if (won > staked && staked) { sfx.win(); toast(`+${fmt(won)}`, 'win'); } else if (staked) sfx.lose();

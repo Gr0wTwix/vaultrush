@@ -1,4 +1,6 @@
-// Styles are bundled by Vite (order matters: base first, then page-specific layers).
+// Styles are bundled by Vite (order matters: base first, then page-specific layers). The fonts are served from the site itself.
+import '@fontsource-variable/oxanium';
+import '@fontsource-variable/inter';
 import './css/app.css';
 import './css/games.css';
 import './css/home.css';
@@ -21,29 +23,13 @@ import { syncGameSettings } from './game-settings.js';
 import { syncLegal } from './legal-sync.js';
 import { initErrorReports } from './error-report.js';
 import { syncFlags } from './flags.js';
-import * as legal from './views/legal.js';
 import { renderFooter } from './footer.js';
-import * as responsible from './views/responsible.js';
-import * as rngLab from './views/rng.js';
 import { initChat } from './chat.js';
 import { initSite, gameOff, pausedPanel, GAME_OF_NAV } from './site.js';
 import { serverWallet, claimFaucet, visibleInventoryCount } from './wallet.js';
 import { initBarFx } from './barfx.js';
 import { maybeShowTips, wireTipsLink } from './tips.js';
-import * as home from './views/home.js';
-import * as cases from './views/cases.js';
-import * as battles from './views/battles.js';
-import * as crash from './views/crash.js';
-import * as upgrade from './views/upgrade.js';
-import * as mines from './views/mines.js';
-import * as fair from './views/fair.js';
-import * as inventory from './views/inventory.js';
-import * as double from './views/double.js';
-import * as plinko from './views/plinko.js';
-import * as coinflip from './views/coinflip.js';
-import * as rewards from './views/rewards.js';
-import * as leaderboard from './views/leaderboard.js';
-import * as profile from './views/profile.js';
+import * as home from './views/home.js';                             // the landing page stays in the main file; every other page loads when first opened
 import { settlePastRace } from './race.js';
 import { level } from './state.js';
 
@@ -58,29 +44,39 @@ const NAV = [
   ['#/rewards', 'gift', 'Rewards'], ['#/leaderboard', 'race', 'Race'], ['#/fair', 'fair', 'Fairness'],
 ];
 
-type Route = [RegExp, (el: HTMLElement, ...args: string[]) => (() => void) | void, string];
+type Render = (el: HTMLElement, ...args: string[]) => (() => void) | void;
+type Route = [RegExp, () => Promise<Render>, string];
+/** Each page's code is its own file, fetched the first time the page is opened (Vite splits on these imports). */
 const ROUTES: Route[] = [
-  [/^#\/double$/, double.render, 'double'],
-  [/^#\/plinko$/, plinko.render, 'plinko'],
-  [/^#\/coinflip$/, coinflip.render, 'coinflip'],
-  [/^#\/rewards$/, rewards.render, 'gift'],
-  [/^#\/leaderboard$/, leaderboard.render, 'race'],
-  [/^#\/profile$/, profile.render, 'profile'],
-  [/^#?\/?$/, home.render, 'home'],
-  [/^#\/cases$/, cases.renderList, 'cases'],
-  [/^#\/case\/([\w-]+)$/, cases.renderCase, 'cases'],
-  [/^#\/battles$/, battles.renderList, 'battles'],
-  [/^#\/battles\/create$/, battles.renderCreate, 'battles'],
-  [/^#\/battle\/([\w-]+)$/, battles.renderBattle, 'battles'],
-  [/^#\/crash$/, crash.render, 'crash'],
-  [/^#\/upgrade$/, upgrade.render, 'upgrade'],
-  [/^#\/mines$/, mines.render, 'mines'],
-  [/^#\/fair$/, fair.render, 'fair'],
-  [/^#\/responsible$/, responsible.render, 'fair'],
-  [/^#\/(terms|privacy|cookies|refunds|aml|rules|ethics|disclaimer|about|contact)$/, legal.renderDoc, 'fair'],
-  [/^#\/rng$/, rngLab.render, 'fair'],
-  [/^#\/inventory$/, inventory.render, 'inventory'],
+  [/^#\/double$/, () => import('./views/double.js').then(m => m.render), 'double'],
+  [/^#\/plinko$/, () => import('./views/plinko.js').then(m => m.render), 'plinko'],
+  [/^#\/coinflip$/, () => import('./views/coinflip.js').then(m => m.render), 'coinflip'],
+  [/^#\/rewards$/, () => import('./views/rewards.js').then(m => m.render), 'gift'],
+  [/^#\/leaderboard$/, () => import('./views/leaderboard.js').then(m => m.render), 'race'],
+  [/^#\/profile$/, () => import('./views/profile.js').then(m => m.render), 'profile'],
+  [/^#?\/?$/, async () => home.render, 'home'],
+  [/^#\/cases$/, () => import('./views/cases.js').then(m => m.renderList), 'cases'],
+  [/^#\/case\/([\w-]+)$/, () => import('./views/cases.js').then(m => m.renderCase), 'cases'],
+  [/^#\/battles$/, () => import('./views/battles.js').then(m => m.renderList), 'battles'],
+  [/^#\/battles\/create$/, () => import('./views/battles.js').then(m => m.renderCreate), 'battles'],
+  [/^#\/battle\/([\w-]+)$/, () => import('./views/battles.js').then(m => m.renderBattle), 'battles'],
+  [/^#\/crash$/, () => import('./views/crash.js').then(m => m.render), 'crash'],
+  [/^#\/upgrade$/, () => import('./views/upgrade.js').then(m => m.render), 'upgrade'],
+  [/^#\/mines$/, () => import('./views/mines.js').then(m => m.render), 'mines'],
+  [/^#\/fair$/, () => import('./views/fair.js').then(m => m.render), 'fair'],
+  [/^#\/responsible$/, () => import('./views/responsible.js').then(m => m.render), 'fair'],
+  [/^#\/(terms|privacy|cookies|refunds|aml|rules|ethics|disclaimer|about|contact)$/, () => import('./views/legal.js').then(m => m.renderDoc), 'fair'],
+  [/^#\/rng$/, () => import('./views/rng.js').then(m => m.render), 'fair'],
+  [/^#\/inventory$/, () => import('./views/inventory.js').then(m => m.render), 'inventory'],
 ];
+
+/** After a new deploy, an open tab may still ask for page files that no longer exist: reload once to get the new ones (not in a loop). */
+const RELOADED = 'vaultrush.chunk-reload';
+function reloadForNewVersion(): boolean {
+  try { if (sessionStorage.getItem(RELOADED)) return false; sessionStorage.setItem(RELOADED, '1'); } catch { return false; }
+  location.reload();
+  return true;
+}
 
 function renderSidebar() {
   $('#sidebar').innerHTML = `
@@ -232,7 +228,9 @@ function renderTicker() {
 }
 
 let cleanup = null;
-function route() {
+let routeSeq = 0;
+async function route() {
+  const seq = ++routeSeq;                                              // a newer navigation wins: a page that loads late is not drawn over it
   const hash = location.hash || '#/';
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   const view = $('#view');
@@ -244,7 +242,18 @@ function route() {
       $$('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
       const game = GAME_OF_NAV[nav];
       if (game && gameOff(game)) { view.innerHTML = pausedPanel(game); window.scrollTo(0, 0); return; }       // switched off in the admin site
-      cleanup = fn(view, ...m.slice(1)) || null;
+      let render: Render;
+      try { render = await fn(); }
+      catch (e) {
+        if (seq !== routeSeq || reloadForNewVersion()) return;
+        console.error(e);
+        view.innerHTML = `<div class="panel empty"><h2>This page could not load</h2><p class="muted">Check your connection and try again.</p><button class="btn btn-primary" id="routeRetry">Try again</button></div>`;
+        $('#routeRetry').onclick = () => { void route(); };
+        return;
+      }
+      if (seq !== routeSeq) return;
+      try { sessionStorage.removeItem(RELOADED); } catch { /* storage blocked: nothing to clear */ }
+      cleanup = render(view, ...m.slice(1)) || null;
       window.scrollTo(0, 0);
       document.body.classList.remove('chat-open');
       return;

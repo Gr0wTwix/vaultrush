@@ -6,8 +6,9 @@ import { COMPANY } from '../src/company.js';
 import { FOOTER_COLUMNS, footerHtml } from '../src/footer.js';
 import { DOCS, LEGAL_ORDER, render } from '../src/views/legal.js';
 
-const appSource = readFileSync('src/app.ts', 'utf8');
-const routes: RegExp[] = [...appSource.matchAll(/^\s*\[(\/\^.*\$\/),\s*[\w.]+,\s*'\w+'\],?$/gm)].map(m => new Function(`return ${m[1]}`)() as RegExp);
+const appSource = readFileSync('src/app.ts', 'utf8').replace(/\r\n/g, '\n');
+// Each route is [pattern, page loader, nav]; the loader is an import of the page's file (pages load when first opened).
+const routes: RegExp[] = [...appSource.matchAll(/^\s*\[(\/\^.*?\$\/),\s*(?:async )?\(\) => [^\n]+?,\s*'\w+'\],?$/gm)].map(m => new Function(`return ${m[1]}`)() as RegExp);
 const hasRoute = (hash: string): boolean => routes.some(r => r.test(hash));
 
 describe('routes', () => {

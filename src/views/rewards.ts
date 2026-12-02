@@ -1,5 +1,7 @@
 // Rewards hub: level, rakeback, free cases (welcome, daily, level), promo codes and a login calendar.
 import { CASE, ITEM, RARITY, entryForTicket, ticketOf, isBigDrop } from '../data.js';
+import { LEVEL_CASES } from '../data.js';
+export { LEVEL_CASES };
 import { state, save, grant, credit, logTx, addItems, removeItems, round2, level, xpForLevel, todayKey, DAY, isAuthed, CALENDAR } from '../state.js';
 import { bet, annotate } from '../fair.js';
 import { pushDrop } from '../feed.js';
@@ -9,7 +11,7 @@ import { sfx } from '../sfx.js';
 import { serverWallet, openFreeCase as openFree, sellItems, claimRakeback, claimCalendar, redeemPromo, releaseItems } from '../wallet.js';
 import { drawOrder, enterGiveaway, giveawayEntries, giveaways, sha256Hex, type Giveaway } from '../events.js';
 
-export const LEVEL_CASES: [number, string][] = [[10, 'starter'], [20, 'neon'], [30, 'charmed'], [40, 'sniper'], [50, 'blade'], [60, 'high']];
+
 const PROMOS = { VAULT10: 10, RUSH5: 5, WELCOME3: 3, LUCKY7: 7 };
 const WEEK = 7 * DAY;
 

@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const srv = vi.hoisted(() => {
   const s = {
     visitorsAllowed: true, calls: [] as { fn: string; args: any }[], flips: [] as any[], chat: [] as any[], current: { rounds: [] as number[], bets: [] as any[] },
-    channels: [] as { key: string; tracked: number; removed: boolean }[],
+    channels: [] as { name: string; key: string; private: boolean; tracked: number; removed: boolean; fire: (event: string) => void }[],
+    signalsAllowed: false,                                               // like a database without 0034: the signal channel is refused
   };
   const answer = (fn: string, args: any): any => {
     s.calls.push({ fn, args });
@@ -21,11 +22,15 @@ const srv = vi.hoisted(() => {
     throw new Error(`unexpected call ${fn}`);
   };
   const client = {
-    channel: (_name: string, opts?: any) => {
-      const rec = { key: opts?.config?.presence?.key ?? '', tracked: 0, removed: false };
+    channel: (name: string, opts?: any) => {
+      const syncs: (() => void)[] = [], casts: Record<string, () => void> = {};
+      const rec = { name, key: opts?.config?.presence?.key ?? '', private: !!opts?.config?.private, tracked: 0, removed: false, fire: (event: string) => casts[event]?.() };
       s.channels.push(rec);
-      const syncs: (() => void)[] = [];
-      const ch: any = { on: (type: string, f: any, h: () => void) => { if (type === 'presence' && f?.event === 'sync') syncs.push(h); return ch; }, subscribe: (cb?: (st: string) => void) => { cb?.('SUBSCRIBED'); syncs.forEach(h => h()); return ch; }, track: async () => { rec.tracked++; }, presenceState: () => ({}), send: async () => {} };
+      const ch: any = {
+        on: (type: string, f: any, h: () => void) => { if (type === 'presence' && f?.event === 'sync') syncs.push(h); if (type === 'broadcast') casts[f.event] = h; return ch; },
+        subscribe: (cb?: (st: string) => void) => { cb?.(name === 'public-signals' && !s.signalsAllowed ? 'CHANNEL_ERROR' : 'SUBSCRIBED'); syncs.forEach(h => h()); return ch; },
+        track: async () => { rec.tracked++; }, presenceState: () => ({}), send: async () => {},
+      };
       ch.rec = rec;
       return ch;
     },
@@ -54,7 +59,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   await initLive(`player-${++run}`);                                       // every test starts from a signed-in player, so its own probes are fresh
   await vi.advanceTimersByTimeAsync(10);
-  Object.assign(srv.s, { visitorsAllowed: true, calls: [], flips: [], chat: [], current: { rounds: [], bets: [] }, channels: [] });
+  Object.assign(srv.s, { visitorsAllowed: true, signalsAllowed: false, calls: [], flips: [], chat: [], current: { rounds: [], bets: [] }, channels: [] });
   lives = []; off = on('live', (v: boolean) => lives.push(v));
 });
 afterEach(() => { off(); vi.useRealTimers(); });
@@ -76,9 +81,11 @@ describe('a visitor', () => {
   it('listens on the shared channel without being counted as online', async () => {
     await initLive('');
     await vi.advanceTimersByTimeAsync(10);
-    expect(srv.s.channels).toHaveLength(1);
-    expect(srv.s.channels[0]!.key).toMatch(/^visitor-/);
-    expect(srv.s.channels[0]!.tracked).toBe(0);
+    const shared = srv.s.channels.filter(c => c.name === 'vaultrush-live');
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.key).toMatch(/^visitor-/);
+    expect(shared[0]!.tracked).toBe(0);
+    expect(srv.s.channels.filter(c => c.name === 'public-signals')).toMatchObject([{ private: true }]);   // and the change signals (0034), on the private topic
   });
 
   it('gets the online count even when it arrived before anyone listened (an empty room sends it only once)', async () => {
@@ -140,6 +147,45 @@ describe('changes for a visitor, by asking again', () => {
     stop();
   });
 
+  it('with change signals (0034) a lobby change shows at once, and the clock slows to a safety net', async () => {
+    srv.s.signalsAllowed = true;
+    await initLive('');
+    await vi.advanceTimersByTimeAsync(10);
+    srv.s.flips = [flip()];
+    const seen: [string, number][] = [];
+    const stop = await watchFlips((ev, r) => seen.push([ev, r.id]));
+    await vi.advanceTimersByTimeAsync(800);
+    const asks = (): number => fns().filter(f => f === 'public_lobbies').length;
+    const before = asks();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(asks()).toBe(before);                                             // no 2.5-second asking while signals arrive
+    srv.s.flips = [flip(), flip({ id: 3 })];
+    srv.s.channels.find(c => c.name === 'public-signals')!.fire('lobbies');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(seen).toEqual([['INSERT', 3]]);                                   // asked right after the signal
+    srv.s.channels.find(c => c.name === 'public-signals')!.fire('chat');   // another kind: lobbies are not asked again
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asks()).toBe(before + 1);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(asks()).toBe(before + 2);                                         // the slow safety-net clock
+    stop();
+  });
+
+  it('a burst of signals asks once, not once per signal', async () => {
+    srv.s.signalsAllowed = true;
+    await initLive('');
+    await vi.advanceTimersByTimeAsync(10);
+    let n = 0;
+    const stop = pollChanges(async () => { n++; return []; }, (r: any) => r.id, () => '', () => {}, 2500, undefined, 'chat');
+    await vi.advanceTimersByTimeAsync(800);
+    const start = n;
+    const sig = srv.s.channels.find(c => c.name === 'public-signals')!;
+    for (let i = 0; i < 10; i++) sig.fire('chat');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(n).toBe(start + 1);
+    stop();
+  });
+
   it('nothing is asked while the tab is hidden', async () => {
     let n = 0;
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
@@ -162,8 +208,10 @@ describe('signing in and out', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(isWatching()).toBe(false); expect(liveMe()).toBe('me-uid');
     expect(lives).toEqual([true]);                                           // live stays on, but the person changed: pages redraw
-    expect(srv.s.channels[0]!.removed).toBe(true);
-    expect(srv.s.channels.at(-1)).toMatchObject({ key: 'me-uid', tracked: 1 });
+    const shared = srv.s.channels.filter(c => c.name === 'vaultrush-live');
+    expect(shared[0]!.removed).toBe(true);
+    expect(shared.at(-1)).toMatchObject({ key: 'me-uid', tracked: 1 });
+    expect(srv.s.channels.filter(c => c.name === 'public-signals').every(c => c.removed)).toBe(true);   // a player gets changes through Realtime instead
   });
 
   it('signing out carries on as a visitor without switching live play off in between', async () => {

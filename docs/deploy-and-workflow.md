@@ -7,14 +7,15 @@ How to run, test, set up and deploy Vaultrush.
 | Command | Use |
 |---|---|
 | `npm run dev` | Dev server at http://localhost:5173 (restart it after changing `.env`) |
-| `npm test` | All tests |
+| `npm test` | All unit and database tests |
+| `npm run test:e2e` | Page checks in a browser at phone and desktop width (Playwright; the first run on a new machine needs `npx playwright install chromium`) |
 | `npm run typecheck` | Loose and strict TypeScript |
 | `npm run build` | Type-check, then build to `dist/` |
 | `npm run build:catalogue` | Download the CS2 item list and Skinport prices and regenerate `public/catalogue/`, `src/catalogue/cases.generated.json` and `supabase/migrations/0014_*` and `0015_*` (see [real-catalogue.md](real-catalogue.md)) |
 | `npm run dev:admin` | The separate admin site at http://localhost:5174 |
 | `npm run build:admin` | Build the admin site to `dist-admin/` |
 
-CI (`.github/workflows/ci.yml`) runs the type-check, tests and build on pushes to **every branch** and on pull requests; a newer push to the same branch cancels the run still going. Look at the results with `gh run list`.
+CI (`.github/workflows/ci.yml`) runs the type-check, tests, build and page checks on pushes to **every branch** and on pull requests; a newer push to the same branch cancels the run still going. Look at the results with `gh run list`.
 
 Tests always run **without** a backend, whatever is in `.env`: `vite.config.ts` blanks the three variables for the test run.
 

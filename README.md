@@ -56,8 +56,9 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 ## Tech stack
 
 - **TypeScript** with **Vite**, no UI framework: each page is a plain module that renders into the document.
-- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 37 SQL migration files.
-- **Vitest** with happy-dom for the pages, and PGlite to run every migration in an in-process Postgres.
+- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 38 SQL migration files.
+- **Vitest** with happy-dom for the pages, PGlite to run every migration in an in-process Postgres, and **Playwright** for page checks in a real browser.
+- Each page's code loads when the page is first opened; fonts are served by the site itself.
 - Hosted as two static sites on **Vercel** (game and admin), each with its own strict security headers.
 - **n8n** (Docker) for operator alerts.
 
@@ -81,6 +82,7 @@ Without a `.env` the game site runs browser-only. To connect a database, copy `.
 | `npm run preview` | Serve the production build locally |
 | `npm run typecheck` | The loose config (whole app) and the strict config (game core) |
 | `npm test` | All tests: game maths and odds, wallet rules, pages, and every SQL migration in PGlite |
+| `npm run test:e2e` | Every page in a real browser at phone and desktop width (layout and console errors) |
 | `npm run build:catalogue` | Refresh the CS2 items, prices and cases |
 
 ## Project structure

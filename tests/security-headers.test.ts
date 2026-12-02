@@ -25,8 +25,10 @@ describe('vercel.json (the game site)', () => {
     expect(csp['script-src']).toEqual(["'self'"]);
     expect(csp['object-src']).toEqual(["'none'"]);
     expect(csp['connect-src']).toEqual(["'self'", 'https://*.supabase.co', 'wss://*.supabase.co']);
-    expect(csp['font-src']).toContain('https://fonts.gstatic.com');
-    expect(csp['style-src']).toContain('https://fonts.googleapis.com');
+    expect(csp['font-src']).toEqual(["'self'"]);                                    // fonts are bundled: no third-party font host
+    expect(csp['style-src']).not.toContain('https://fonts.googleapis.com');
+    expect(csp['img-src']).not.toContain('https:');                                   // pictures only from the hosts that serve items and profile pictures
+    expect(csp['img-src']).toEqual(expect.arrayContaining(['https://*.steamstatic.com', 'https://raw.githubusercontent.com', 'https://*.googleusercontent.com']));
     for (const [k, v] of Object.entries(csp)) expect(v.join(' '), k).not.toMatch(/unsafe-eval|http:/);
   });
 });

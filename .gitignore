@@ -30,3 +30,6 @@ n8n/.env
 
 # Working notes kept only on this PC: history, status, deploy records, reviews, proposals
 notes/
+dist-e2e/
+test-results/
+playwright-report/

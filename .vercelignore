@@ -12,3 +12,6 @@ ANALYSIS.md
 *.zip
 *.md
 docs/screenshots
+dist-e2e
+test-results
+playwright-report

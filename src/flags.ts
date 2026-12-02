@@ -5,6 +5,7 @@
 //   import { flag } from './flags.js';
 //   if (flag('new_lobby')) { ... }
 import { backendEnabled, call } from './backend.js';
+import { fromBoot } from './boot.js';
 
 const on = new Set<string>();
 
@@ -15,7 +16,7 @@ export const flagsOn = (): string[] => [...on].sort();
 export async function syncFlags(): Promise<boolean> {
   if (!backendEnabled()) return false;
   let keys: unknown;
-  try { keys = await call<string[]>('my_flags'); } catch { return false; }
+  try { keys = (await fromBoot<string[]>('flags')) ?? await call<string[]>('my_flags'); } catch { return false; }
   if (!Array.isArray(keys)) return false;
   const next = keys.filter((k): k is string => typeof k === 'string');
   const changed = next.length !== on.size || next.some(k => !on.has(k));

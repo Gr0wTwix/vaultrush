@@ -8,7 +8,7 @@ import { randomBot } from './data.js';
 import { shownName } from './feed.js';
 import { $, $$, esc, fmt, avatar, icon, coin, toast, h } from './ui.js';
 import { sfx } from './sfx.js';
-import { getPool, potOn } from './views/double.js';
+import { getPool, potOn } from './pot.js';
 
 const LINES = ['gl everyone', 'that crash went to 40x wtf', 'blade vault is rigged against me lol', 'finally hit a knife!!', 'who wants to battle?', 'rain soon?', 'mines 3 bombs is the way', 'upgrade 10% hit first try', 'lost 5 in a row, taking a break', 'gg', 'starter crate carrying', 'w', 'cashed out at 2x, safe', 'need one more legendary', 'crazy mode battles are fun', 'who pulled the Starforged??'];
 const levelOf = n => 5 + (n.length * 7) % 60;

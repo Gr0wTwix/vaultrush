@@ -4,8 +4,8 @@
   --text: #e8edf7; --muted: #8592ab; --dim: #5b6782;
   --accent: #c6ff3d; --accent-ink: #10160a; --cyan: #33d6ff; --gold: #ffc53d; --red: #ff4d5e; --green: #3dffa0;
   --radius: 14px; --radius-sm: 10px;
-  --display: 'Oxanium', 'Inter', system-ui, sans-serif;
-  --body: 'Inter', system-ui, sans-serif;
+  --display: 'Oxanium Variable', 'Oxanium', 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --body: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --sidebar: 220px; --chatw: 380px;
 }
 * { box-sizing: border-box; }
@@ -87,7 +87,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .block { width: 100%; }
 
 /* ---------- site controls: notice bar, full-screen message (set from the admin site) ---------- */
-.site-notice { padding: 9px 16px; font: 600 13px var(--body, Inter, sans-serif); text-align: center; border-bottom: 1px solid var(--line); background: var(--bg2); color: var(--text); }
+.site-notice { padding: 9px 16px; font: 600 13px var(--body); text-align: center; border-bottom: 1px solid var(--line); background: var(--bg2); color: var(--text); }
 .site-notice.warn { background: #3a2d0a; color: #ffd36b; border-bottom-color: #6b5214; }
 .site-block { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px; background: rgba(8, 10, 16, .96); }
 .site-block-card { max-width: 440px; text-align: center; display: grid; gap: 14px; }

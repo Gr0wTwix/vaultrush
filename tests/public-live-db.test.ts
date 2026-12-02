@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Migration 0033: a visitor who is not signed in watches the real rounds, bets, chat and lobbies, read-only, and never sees an account id.
+// Migration 0034: one start-up call, and empty change signals so a visitor's page asks again only when something changed.
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -13,7 +14,7 @@ const P2 = '66666666-6666-4666-8666-666666666666';
 const MIGRATIONS = ['0001_core', '0002_live', '0003_live_erasure', '0004_claims_bots_caps', '0005_rounds', '0006_admin', '0007_site_controls', '0008_wallet', '0009_catalogue',
   '0010_solo_games', '0011_live_wallet', '0012_rewards', '0013_crash_pace', ...realItemMigrations(), '0016_ops_events', '0017_bet_caps', '0018_server_limits', '0019_admin_wallet', '0020_rate_limits',
   '0021_admin_control', '0022_catalogue_editor', '0023_rewards_admin', '0024_events', '0025_game_settings', '0026_compliance', '0027_fairness_economy', '0028_risk_analytics', '0029_legal', '0030_system',
-  '0031_dev_tools', '0032_health_rounds', '0033_public_live'];
+  '0031_dev_tools', '0032_health_rounds', '0033_public_live', '0034_boot_and_signals'];
 let db: PGlite;
 
 const PRELUDE = `
@@ -151,5 +152,53 @@ describe('re-running', () => {
     await db.exec(readFileSync(new URL('../supabase/migrations/0033_public_live.sql', import.meta.url), 'utf8'));
     expect((await sql(`select count(*)::int as n from public.system_migration_probes where name = '0033_public_live'`))[0].n).toBe(1);
     expect(await visitor('live_ready')).toBe(true);
+  });
+});
+
+describe('0034: one start-up call', () => {
+  it('answers a visitor with exactly what the six separate calls answer', async () => {
+    const boot = await visitor('boot_public');
+    expect(Object.keys(boot).sort()).toEqual(['catalogue', 'flags', 'game_settings', 'legal', 'rewards', 'site']);
+    expect(boot.catalogue).toEqual(await visitor('catalogue_public'));
+    expect(boot.rewards).toEqual(await visitor('reward_settings_public'));
+    expect(boot.game_settings).toEqual(await visitor('game_settings_public'));
+    expect(boot.legal).toEqual(await visitor('legal_public'));
+    expect(boot.site).toEqual(await visitor('site_status'));
+    expect(boot.flags).toEqual(await visitor('my_flags'));
+    noIds(boot);
+  });
+});
+
+describe('0034: change signals', () => {
+  it('without Realtime (as in the set-up above), changes go through and nothing is sent', async () => {
+    await as(P2, () => db.query(`insert into public.chat_messages (body) values ('still works')`));
+    await sql(`update public.chat_messages set created_at = created_at - interval '5 minutes'`);
+    expect((await sql(`select count(*)::int as n from public.chat_messages where body = 'still works'`))[0].n).toBe(1);
+  });
+  it('with Realtime: one empty signal per changing statement, on the private topic; nobody can call the trigger function', async () => {
+    await db.exec(`create schema if not exists realtime;
+      create table realtime.sent (payload jsonb, event text, topic text, private boolean);
+      create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language sql as
+        $f$ insert into realtime.sent values (payload, event, topic, private) $f$;`);
+    await as(P1, () => db.query(`insert into public.chat_messages (body) values ('signal me')`));
+    await sql(`update public.round_bets set riding = riding where round_id = $1`, [roundId]);          // one statement, two rows: one signal
+    await sql(`update public.live_battles set mode = mode`);
+    const sent = await sql(`select payload, event, topic, private from realtime.sent`);
+    expect(sent).toEqual([
+      { payload: {}, event: 'chat', topic: 'public-signals', private: true },
+      { payload: {}, event: 'bets', topic: 'public-signals', private: true },
+      { payload: {}, event: 'lobbies', topic: 'public-signals', private: true },
+    ]);
+    await fails(as(null, () => db.query('select public.public_signal()')), 'permission denied');
+  });
+  it('lets everyone listen on the topic and nobody send, where Realtime keeps its messages; running it again changes nothing', async () => {
+    await db.exec(`create table realtime.messages (topic text, extension text, payload jsonb);
+      alter table realtime.messages enable row level security;
+      create function realtime.topic() returns text language sql stable as $f$ select 'public-signals'::text $f$;`);
+    const run = () => db.exec(readFileSync(new URL('../supabase/migrations/0034_boot_and_signals.sql', import.meta.url), 'utf8'));
+    await run(); await run();
+    const pols = await sql(`select policyname, cmd, roles::text as roles from pg_policies where schemaname = 'realtime' and tablename = 'messages'`);
+    expect(pols).toEqual([{ policyname: 'public_signals_listen', cmd: 'SELECT', roles: '{anon,authenticated}' }]);
+    expect((await sql(`select count(*)::int as n from public.system_migration_probes where name = '0034_boot_and_signals'`))[0].n).toBe(1);
   });
 });

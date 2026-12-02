@@ -3,6 +3,7 @@
 // an older version is asked to accept the new one when staff require it (the database refuses their stakes until then). Without a backend,
 // or before 0029, nothing changes.
 import { backendEnabled, call, explain, signOut } from './backend.js';
+import { fromBoot } from './boot.js';
 import { DOCS, type Block } from './legal-docs.js';
 import { TERMS_VERSION, setTermsVersion } from './signup.js';
 import { esc, modal, toast } from './ui.js';
@@ -33,7 +34,7 @@ export function applyLegal(p: Public): void {
 export async function syncLegal(): Promise<boolean> {
   if (!backendEnabled()) return false;
   try {
-    const p = await call<Public>('legal_public');
+    const p = (await fromBoot<Public>('legal')) ?? await call<Public>('legal_public');
     if (!p || typeof p.terms_version !== 'string') return false;
     applyLegal(p);
     return true;

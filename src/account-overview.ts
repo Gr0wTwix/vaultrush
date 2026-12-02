@@ -3,7 +3,7 @@
 import { BOTS, CASE, CASES, ITEM, RARITY } from './data.js';
 import { FREE_COINS_EVERY_MS, DAY, level, save, state, xpForLevel } from './state.js';
 import { bigWins, freeRewardStats, gameRows, totalPlayed } from './profile-stats.js';
-import { LEVEL_CASES } from './views/rewards.js';
+import { LEVEL_CASES } from './data.js';
 import { backendEnabled, list2fa, currentUser } from './backend.js';
 import { validateUsername } from './signup.js';
 import { isExcluded } from './state.js';

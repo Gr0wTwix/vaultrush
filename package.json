@@ -13,10 +13,12 @@
     "test:watch": "vitest",
     "dev:admin": "vite --config vite.admin.config.ts",
     "build:admin": "tsc --noEmit && vite build --config vite.admin.config.ts",
-    "build:catalogue": "node scripts/build-catalogue.mjs"
+    "build:catalogue": "node scripts/build-catalogue.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
+    "@playwright/test": "^1.65.2",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
@@ -26,6 +28,8 @@
     "node": ">=22.12"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/oxanium": "^5.3.0",
     "@supabase/supabase-js": "^2.119.0"
   }
 }

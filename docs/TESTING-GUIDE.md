@@ -7,11 +7,12 @@ How Vaultrush is tested, how to add tests, and what to check by hand before a re
 | Command | What it runs |
 |---|---|
 | `npm run typecheck` | TypeScript, loose config for the whole app and strict config for the game core |
-| `npm test` | Every test (about 1,100 in 78 files), usually 15 to 20 seconds |
+| `npm test` | Every unit and database test (about 1,130 in 82 files), usually 15 to 20 seconds |
+| `npm run test:e2e` | Page checks in a real browser (Playwright, Chromium): every page at phone (375 px) and desktop (1440 px) width must fit the screen and log no errors. Builds its own copy without a database into `dist-e2e/` |
 | `npx vitest run tests/<file>.test.ts` | One file |
 | `npm run build` and `npm run build:admin` | The production builds (each also type-checks) |
 
-GitHub CI runs the typecheck, the tests and the build on every push to every branch (`.github/workflows/ci.yml`). There is no lint script.
+GitHub CI runs the typecheck, the tests, the build and the page checks on every push to every branch (`.github/workflows/ci.yml`). There is no lint script.
 
 ## Kinds of tests
 
@@ -22,6 +23,7 @@ GitHub CI runs the typecheck, the tests and the build on every push to every bra
 | Page against a fake server | happy-dom, `vi.mock('../src/backend.js')` replaces `call` | `wallet-client.test.ts`, `rg-server.test.ts`, `admin-app.test.ts` |
 | Screens | happy-dom, render a view into a `<main>` and click | `reference-ideas.test.ts`, `audit-fixes.test.ts` |
 | Configuration guards | node, read files | `security-headers.test.ts`, `admin-deploy.test.ts`, `mobile-css.test.ts` |
+| Pages in a browser | Playwright with Chromium, the built site served by `vite preview` | `tests/e2e/pages.spec.ts` (layout and console errors; happy-dom has no layout, so this is where a page that sticks out on phones is caught) |
 
 ## Writing a test
 

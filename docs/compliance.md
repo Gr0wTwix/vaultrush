@@ -95,7 +95,7 @@ What comparable operators' legal pages and footers have in common, and what Vaul
 | Rules, disclaimer, about, contact | House Rules, Disclaimer, About, Contact |
 | Editorial policy (a blog/news site thing) | Not needed: Vaultrush has no editorial content |
 
-Differences on purpose: the reference sites describe deposits, withdrawals, KYC documents, payment processors and retention periods for real money. Vaultrush has none of that, so each page says what the demo actually does (play money, browser storage, Supabase, Vercel, Google Fonts) and nothing it does not. Wording is original; nothing was copied from the other sites.
+Differences on purpose: the reference sites describe deposits, withdrawals, KYC documents, payment processors and retention periods for real money. Vaultrush has none of that, so each page says what the demo actually does (play money, browser storage, Supabase, Vercel, where pictures load from) and nothing it does not. Wording is original; nothing was copied from the other sites.
 
 Rules for editing these pages:
 - Company details live only in `src/company.ts` and are placeholders on the reserved `.example` domain. The repository is public: do not put private personal data there. If this ever becomes a real service, replace them with the real operator and have a lawyer review the text.

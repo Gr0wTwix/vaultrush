@@ -26,6 +26,10 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Browser for the page checks
+        run: npx playwright install --with-deps chromium
+      - name: Page checks (every page at phone and desktop width, built without a database)
+        run: npm run test:e2e
       - name: Upload build output
         uses: actions/upload-artifact@v4
         with:
