@@ -2,7 +2,7 @@
 
 The items in the cases, the Upgrade page, the inventory and the live feed are the real Counter-Strike 2 weapon skins, knives and gloves: real names, grades, wear levels and pictures, with a price in coins. They replace the invented items the site started with. The coins are still play money.
 
-**Status (2026-11-21):** deployed. `0014_real_items_1..5.sql` and `0015_real_cases.sql` have been run on the live project (owner confirmed) and the page is live; the case pictures and the home tile are in too. Open points: pictures are hotlinked from Valve's servers and the free-coin amounts were not rescaled (see [setup-status.md](setup-status.md)).
+The database side is `0014_real_items_1..5.sql` and `0015_real_cases.sql`. Item pictures are loaded from Valve's servers.
 
 ## Where the data comes from
 
@@ -37,7 +37,7 @@ Free coins (the 10-minute faucet, calendar, promo codes, rakeback) were not chan
 
 Existing players are not left with invented items: 0015 swaps every old inventory item for the real item **of the new cases closest in value** (nobody loses value), then deletes the invented items. Browser-only saves (no cloud account) simply drop old items. Running the files again is safe and is how a **price refresh** works: it updates every value and rebuilds the cases; inventories are untouched.
 
-## Cases are edited in the admin site (since 2026-11-25)
+## Cases are edited in the admin site
 
 Since migration `0022` the cases in the database can be edited on the admin site's **Catalogue** page, and the game site reads them from the database at start-up (it keeps the bundled `src/catalogue/cases.generated.json` only as a fallback). That makes the **database the source of truth for cases**:
 
@@ -62,9 +62,9 @@ Then commit, deploy the site, and run the new SQL files in order. The page and t
 - **Lowest listing is not "worth".** Rare or low-volume items can have a thin or odd lowest listing; the loader keeps it as is and an item with no listing has no price.
 - **Pictures of the cases** are separate from the item pictures: `public/assets/cases/<case id>.webp` (one per case, 640 x 640, transparent) and the home page tiles in `public/assets/home/`; see [architecture.md](architecture.md) (Assets).
 
-## The 25 high-stakes cases (added 2026-11-21)
+## The 25 high-stakes cases
 
-The owner asked for 25 more cases priced from 20 to 1,000 coins. They are in `scripts/build-catalogue.mjs` (the `MORE` list): 25 real-item themes, from "Desert Duel" (21.36) and "Glock Gallery" (24.71) up to "Black Market" (611), "Karambit Lounge" (718), "Butterfly Garden" (844) and "Millionaire's Vault" (973), spread evenly in price. Each case is fitted to its target price: the generator picks 10 real items of the theme, spread from a cheap one to a high one, and searches for the spread whose expected value gives the target (price = expected value / 0.9, tickets out of 100,000, as for every case), preferring a top drop worth at least 6 times the price. The themes are in price order on purpose: real prices decide where a theme can sit (the cheapest real Karambit is already worth 508 coins, so knife-only cases are near the top).
+25 more cases are priced from 20 to 1,000 coins. They are in `scripts/build-catalogue.mjs` (the `MORE` list): 25 real-item themes, from "Desert Duel" (21.36) and "Glock Gallery" (24.71) up to "Black Market" (611), "Karambit Lounge" (718), "Butterfly Garden" (844) and "Millionaire's Vault" (973), spread evenly in price. Each case is fitted to its target price: the generator picks 10 real items of the theme, spread from a cheap one to a high one, and searches for the spread whose expected value gives the target (price = expected value / 0.9, tickets out of 100,000, as for every case), preferring a top drop worth at least 6 times the price. The themes are in price order on purpose: real prices decide where a theme can sit (the cheapest real Karambit is already worth 508 coins, so knife-only cases are near the top).
 
 - The original 27 cases are unchanged (checked item by item) and the new ones are appended, so nothing about the old cases moves.
 - The case pictures of the new cases are **placeholders**: recoloured, partly mirrored copies of the existing crates (`scripts` do not paint). The 1024 px versions and a ready ChatGPT prompt with a theme for each are in `source-art/new-case-art-for-chatgpt/` (not in git); replace `public/assets/cases/<case id>.webp` when new art exists.

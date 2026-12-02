@@ -1,6 +1,6 @@
 # Vaultrush brand kit
 
-Master files of the logo and icons (made 2026-11-25). The files the site actually serves are in `public/`:
+Master files of the logo and icons. The files the site actually serves are in `public/`:
 
 | Served file | Use |
 |---|---|

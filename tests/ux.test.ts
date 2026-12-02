@@ -1,4 +1,4 @@
-// Accessibility and signed-out behaviour from the UX review (docs/ux-review-2026-11-18.md).
+// Accessibility and signed-out behaviour.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initAuth, openAuth } from '../src/auth.js';
 import { newGameState, state, setAuthed } from '../src/state.js';

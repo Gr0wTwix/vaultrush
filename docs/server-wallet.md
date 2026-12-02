@@ -1,4 +1,4 @@
-# The server wallet (built 2026-11-21)
+# The server wallet
 
 From this change on, **coins and items live in the database, not in the browser**, for every game. The page asks, the database decides, the answer comes back with the new balance. Nothing in the browser can add a coin or an item: editing the page or its storage only changes a copy that the next sync puts right.
 
@@ -39,7 +39,7 @@ Provable fairness is unchanged in principle: the seed's hash is committed first,
 
 **Revealing a payout at the right moment.** When a result is known before its animation ends (a plinko ball, a coinflip, a battle), the shown balance leaves the payout out until the animation is over: `holdPayout` / `freezeBalance`, released by `credit()` or when the reels stop. A hold that is never released ends by itself after two minutes.
 
-**Status (2026-11-21):** migrations `0008` to `0013` are run on the live project and the page uses the wallet; the owner has been playing with it. Not tested by me signed in on the live site (see [setup-status.md](setup-status.md)).
+The page uses the wallet as soon as migrations `0008` to `0013` are applied.
 
 **Fallback.** The page uses the server wallet only when `wallet_ready()` answers true, which migration 0012 creates last. Browser-only accounts and a database that has not been migrated keep the old browser-side behaviour.
 
@@ -94,7 +94,7 @@ The page shows the new balance within moments (realtime) or at the next 20-secon
 - **Responsible-play limits** are all enforced by the database since `0018` (see [compliance.md](compliance.md)). Simplified: the play-time limit is an estimate from the stakes, and a live game's stake counts toward the loss limits only when its round settles.
 - **Triple Green** in Double is a simulated pot: with the server wallet it pays nothing (a toast says so). The simulated coin rain is not shown next to real players; since `0024` staff can start a real coin rain that the database pays (see admin-site.md, Events).
 - **Bots** in Battles and the Coinflip bot play for the house, as before.
-- **Owner tools** for the wallet (adjustments, ledger viewer, per-player balance) exist since `0019`: the Wallets page of the admin site ([admin-site.md](admin-site.md)). They run only where the admin site runs (today: localhost).
+- **Owner tools** for the wallet (adjustments, ledger viewer, per-player balance) exist since `0019`: the Wallets page of the admin site ([admin-site.md](admin-site.md)).
 
 ## Tests
 

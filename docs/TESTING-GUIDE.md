@@ -1,6 +1,6 @@
 # Testing guide
 
-How Vaultrush is tested, how to add tests, and what to check by hand before a release. Last updated 2026-11-25.
+How Vaultrush is tested, how to add tests, and what to check by hand before a release.
 
 ## Commands
 
@@ -50,4 +50,4 @@ GitHub CI runs the typecheck, the tests and the build on every push to every bra
 
 ## What automated tests cannot cover
 
-The real Supabase project (Realtime delivery, the Auth settings in the dashboard), Steam and Google themselves, real phones, and n8n. These are checked by hand and recorded in [setup-status.md](setup-status.md).
+The real Supabase project (Realtime delivery, the Auth settings in the dashboard), Steam and Google themselves, real phones, and n8n. These are checked by hand.

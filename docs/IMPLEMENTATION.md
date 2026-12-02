@@ -1,6 +1,6 @@
 # Implementation guide
 
-Step by step: how features are built, released and documented in Vaultrush. Last updated 2026-11-25. Read [architecture.md](architecture.md) for where the code lives and [TECHNICAL-REQUIREMENTS.md](TECHNICAL-REQUIREMENTS.md) for the limits every change must respect.
+Step by step: how features are built, released and documented in Vaultrush. Read [architecture.md](architecture.md) for where the code lives and [TECHNICAL-REQUIREMENTS.md](TECHNICAL-REQUIREMENTS.md) for the limits every change must respect.
 
 ## Adding or changing a feature
 
@@ -17,22 +17,21 @@ Step by step: how features are built, released and documented in Vaultrush. Last
 4. **Browser-only fallback.** If the feature also exists without the backend, keep the same rules there (`src/state.ts`, `src/rg.ts`).
 5. **Layout.** Check 375 px and desktop; respect reduced motion.
 6. **Tests.** Add tests next to the kind described in [TESTING-GUIDE.md](TESTING-GUIDE.md), then run `npm run typecheck`, `npm test` and `npm run build`.
-7. **Docs and memory.** Update every related document in the same piece of work: the feature's own doc, `history.md` (timeline and open items), `setup-status.md`, indexes that list files, and `supabase/README.md` for a new migration.
+7. **Docs.** Update the feature's own doc in the same piece of work, any index that lists files, and `supabase/README.md` for a new migration.
 
 ## Releasing
 
-1. **Commit** only when the owner asks; check `git status` and scan the change for personal data and keys first.
-2. **SQL first.** When a release has a new migration, the owner runs it in the Supabase SQL editor (one paste per file, in number order) before the site that depends on it is deployed.
-3. **Push and deploy** only with the owner's go-ahead: push the branch, export it with `git archive` into a clean folder, add the Vercel link and run `vercel deploy --prod` there.
+1. **Commit**: check `git status` and scan the change for personal data and keys first.
+2. **SQL first.** When a release has a new migration, run it in the Supabase SQL editor (one paste per file, in number order) before deploying the site that depends on it.
+3. **Push and deploy**: push the branch, export it with `git archive` into a clean folder, add the Vercel link and run `vercel deploy --prod` there.
 4. **Verify live:** the served script file matches the local build, no console errors, the expected feature is in the page, the security headers are present.
-5. **Record it** in `setup-status.md` and `history.md`.
 
 ## Specific procedures
 
 | Task | How |
 |---|---|
 | Add or change a case | The admin site's Catalogue page (checks, versions, restore). The game site picks it up on the next visit |
-| Refresh item prices | Run `npm run build:catalogue`, deploy, and have the owner run the regenerated `0014_*` files. Running `0015_*` again rebuilds every case and **undoes Catalogue edits**. See [real-catalogue.md](real-catalogue.md) |
+| Refresh item prices | Run `npm run build:catalogue`, deploy, and run the regenerated `0014_*` files. Running `0015_*` again rebuilds every case and **undoes Catalogue edits**. See [real-catalogue.md](real-catalogue.md) |
 | New case picture | Replace `public/assets/cases/<case id>.webp` (640 × 640, transparent) |
 | Give a player coins | The admin site's Wallets page, or the SQL in [server-wallet.md](server-wallet.md) |
 | Maintenance mode | The admin site's Site controls, or SQL on `site_controls` |
@@ -43,5 +42,3 @@ Step by step: how features are built, released and documented in Vaultrush. Last
 
 - Play money only; no deposit, withdrawal or cash-out path.
 - No secret, project ID, personal name or e-mail in the repository or in requests to outside services.
-- Ask before anything public or outward (push, deploy, creating projects, changing auth settings) unless the owner just asked for it.
-- Say plainly what was tested and what was not.

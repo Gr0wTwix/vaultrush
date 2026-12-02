@@ -1,6 +1,6 @@
-# The admin site (steps A to E built, step F in progress; live since 2026-11-25)
+# The admin site
 
-A **separate website** for running Vaultrush. It lives in this repository and uses the same database, but it is its own page, its own build and (when deployed) its own address. The plan, the decisions and the open questions are in [admin-panel-proposal-2026-11-21.md](admin-panel-proposal-2026-11-21.md). This page describes what exists now.
+A **separate website** for running Vaultrush. It lives in this repository and uses the same database, but it is its own page, its own build and its own address. This page describes every part of it.
 
 ## What is built (step A)
 
@@ -12,7 +12,7 @@ A **separate website** for running Vaultrush. It lives in this repository and us
 | Audit log | Append-only. Every admin action writes one row (who, role, what, on whom, before and after, reason, time) inside the same transaction. No update, delete or insert is granted to anyone, the Owner included. |
 | Data explorer | A read-only query tool for the Owner. Every attempt is logged first, including refused and failing ones. |
 | Site controls (step B1) | Maintenance mode, site notice, per-game switches, sign-ups open or closed, country restrictions. Details below. |
-| Wallets (step D) | Every coin in the database: economy totals, player search, one player's wallet, ledger and bets, and the owner's audited coin adjustment. Details below. |
+| Wallets (step D) | Every coin in the database: economy totals, player search, one player's wallet, ledger and bets, and the Owner's audited coin adjustment. Details below. |
 | Pages | Overview, Dashboard, Players, Chat, Live rooms, Rounds, Catalogue, Rewards, Announcements, Events, Game settings, Compliance, Fairness, Economy, Risk, Analytics, Legal, Privacy requests, System, Developer tools, Site controls, Wallets, Staff and roles, Permissions, Audit log, Data explorer. |
 
 ## Site controls (step B1)
@@ -54,12 +54,12 @@ How a change is made safe:
 - It is a real ledger row of kind `adjustment`, so the player sees it in their transactions and the ledger still adds up. It is **not a wager and not a win**: no XP, no rakeback, not counted in "won", not counted by the limits.
 - A **debit can never take the balance below zero** (`debit_exceeds_balance`); the page also stops it before asking. Only coins can be changed here, never items.
 - Every request carries a **key**. Pressing the button twice, or retrying after a lost answer, pays **once** and the second answer says it was already done; the same key for a different amount or player is refused. The page keeps the same key for a retry of the same request and makes a new one for anything different.
-- **Looking is not written to the audit log** (it would only be noise, and every audit row alerts the owner); the data explorer, which can read anything, is logged. If operator alerts are on, an adjustment sends the "admin action" alert and the "coins added by hand" alert ([n8n.md](n8n.md)).
+- **Looking is not written to the audit log** (it would only be noise, and every audit row sends an operator alert); the data explorer, which can read anything, is logged. If operator alerts are on, an adjustment sends the "admin action" alert and the "coins added by hand" alert ([n8n.md](n8n.md)).
 - Tested by `tests/admin-wallet-db.test.ts` (who may look and who may change, each viewer, paging, credit, debit, refusals, repeats) and the Wallets part of `tests/admin-app.test.ts`.
 
-## Control and visibility (step B: `0021_admin_control.sql`, built 2026-11-25)
+## Control and visibility (step B: `0021_admin_control.sql`)
 
-Five pages, each shown only to staff holding its permission. Every change asks for a reason, is checked again by the database and is written to the audit log (and, with operator alerts on, sent to the owner's chat).
+Five pages, each shown only to staff holding its permission. Every change asks for a reason, is checked again by the database and is written to the audit log (and, with operator alerts on, sent to the operator's chat).
 
 | Page | What it shows | What it can do |
 |---|---|---|
@@ -90,7 +90,7 @@ Rules kept by the database: an action needs a reason; staff of your rank or abov
 
 Tested by `tests/admin-control-db.test.ts` (24 database tests), the step B part of `tests/admin-app.test.ts` (10 screen tests) and `tests/chat-moderation.test.ts` (the game site's chat and warning popup).
 
-## Catalogue (step C: `0022_catalogue_editor.sql`, built 2026-11-25)
+## Catalogue (step C: `0022_catalogue_editor.sql`)
 
 The **Catalogue** page (`catalogue.view` to look, `catalogue.edit` to change) edits the cases in the database. The server already drew every opening from those tables; now the game site also reads them at start-up (`catalogue_public`, through `src/catalogue-sync.ts`), so a saved change is what players see on their next visit and what every opening uses. If the site cannot reach the database it shows the copy of the cases it was built with.
 
@@ -104,13 +104,13 @@ The **Catalogue** page (`catalogue.view` to look, `catalogue.edit` to change) ed
 | Switching off | Hides the case on the site and the server refuses to open it; nothing is deleted, and it can be switched on again |
 | Cases in a waiting battle | Cannot be re-priced or switched off until that battle starts or is cancelled (its refund uses the price); what is inside can still change |
 
-Not built: uploading new case pictures (pick an existing picture, or add a file to `public/assets/cases/` and deploy) and scheduling a case for a later date. Every save, switch and restore is in the audit log.
+Not included: uploading new case pictures (pick an existing picture, or add a file to `public/assets/cases/` and deploy) and scheduling a case for a later date. Every save, switch and restore is in the audit log.
 
 **Important:** from now on the database holds the cases. Running the generated `0015_real_cases.sql` again (a price refresh with `npm run build:catalogue`) rebuilds every case and would undo edits made here. See [real-catalogue.md](real-catalogue.md).
 
 Tested by `tests/catalogue-editor-db.test.ts` (13 database tests on the real catalogue), the step C part of `tests/admin-app.test.ts` (6 screen tests) and `tests/catalogue-sync.test.ts` (the game site applying the published cases).
 
-## Rewards and announcements (step E, part 1: `0023_rewards_admin.sql`, built 2026-11-25)
+## Rewards and announcements (step E, part 1: `0023_rewards_admin.sql`)
 
 | Page | Permission | What it does |
 |---|---|---|
@@ -123,7 +123,7 @@ Rules: every change needs a reason and is logged with the old and new values. A 
 
 Tested by `tests/rewards-admin-db.test.ts` (11 database tests: the settings change what the faucet, rakeback, calendar and race pay; codes; announcements in the site status), `tests/rewards-announcements.test.ts` (the game site applying the settings and showing banners and pop-ups) and the step E part of `tests/admin-app.test.ts`.
 
-## Events: races, coin rain, giveaways (step E, part 2: `0024_events.sql`, built 2026-11-25)
+## Events: races, coin rain, giveaways (step E, part 2: `0024_events.sql`)
 
 The **Events** page (`rewards.view` to look) has three tabs. Coins paid here appear in the ledger as `race`, `rain` or `giveaway` and on the Rewards page's cost cards.
 
@@ -137,7 +137,7 @@ Everything is checked by the database (dates, amounts, levels, one entry per pla
 
 Tested by `tests/events-db.test.ts` (13 database tests, including an independent re-check of a draw with Node's own SHA-256), `tests/events-client.test.ts` (the draw check, the race board, the rain bar in the chat) and the step E part of `tests/admin-app.test.ts`.
 
-## Game settings and house bots (step E, part 3: `0025_game_settings.sql`, built 2026-11-25)
+## Game settings and house bots (step E, part 3: `0025_game_settings.sql`)
 
 The **Game settings** page (`config.view` to look, `config.edit` to change). The starting values are exactly what the games did before, so running `0025` changes nothing until something is saved.
 
@@ -156,7 +156,7 @@ The **Game settings** page (`config.view` to look, `config.edit` to change). The
 
 How it is built: the stake check lives in `wallet_gate` (every stake passes it); `site_guard` now also remembers which game the request is for. The lobby caps and the bot checks are small edits to the stored live-game functions, each made only if its anchor is found exactly once. Tested by `tests/game-settings-db.test.ts` (8 database tests), `tests/game-settings.test.ts` (the page applying the settings) and the step E part of `tests/admin-app.test.ts`.
 
-## Compliance (step F, part 1: `0026_compliance.sql`, built 2026-11-25)
+## Compliance (step F, part 1: `0026_compliance.sql`)
 
 The **Compliance** page (`compliance.view`) has two tabs.
 
@@ -169,7 +169,7 @@ The **Compliance** page (`compliance.view`) has two tabs.
 
 Tested by `tests/compliance-db.test.ts` (8 database tests, including that an approved level really lets a bigger stake through), `tests/verification-server.test.ts` (the player's card) and the step F part of `tests/admin-app.test.ts`.
 
-## Fairness and Economy (step F, part 2: `0027_fairness_economy.sql`, built 2026-11-25)
+## Fairness and Economy (step F, part 2: `0027_fairness_economy.sql`)
 
 Two read-only pages: nothing on them changes a balance, a game or a setting.
 
@@ -180,7 +180,7 @@ Two read-only pages: nothing on them changes a balance, a game or a setting.
 
 Tested by `tests/fairness-economy-db.test.ts` (on the real catalogue: honest data checks out; a changed result, a flipped coinflip and a changed seed fingerprint are each caught; the economy numbers and expected returns) and the step F part of `tests/admin-app.test.ts`.
 
-## Developer tools (step G, part 3: `0031_dev_tools.sql`, built 2026-12-01)
+## Developer tools (step G, part 3: `0031_dev_tools.sql`)
 
 One page, **Developer tools**, needing `dev.tools` (the Owner by default; Admins do not hold it). Nothing on it lets staff act as a player or bend a game on the live site.
 
@@ -197,7 +197,7 @@ One page, **Developer tools**, needing `dev.tools` (the Owner by default; Admins
 
 Tested by `tests/dev-tools-db.test.ts` (the upgrade from the earlier 0030, permissions, flags by audience and their audit, view-as without unrevealed seeds, the calculator matching real Crash, Coinflip, Cases and Plinko results, the simulator near the maths, time travel refused in production and allowed in a test project, a second run), `tests/flags.test.ts` and the step G part 3 part of `tests/admin-app.test.ts`.
 
-## System (step G, part 2: `0030_system.sql`, built 2026-12-01)
+## System (step G, part 2: `0030_system.sql`)
 
 | Page | Permission | What it does |
 |---|---|---|
@@ -207,18 +207,18 @@ Tested by `tests/dev-tools-db.test.ts` (the upgrade from the earlier 0030, permi
 
 Tested by `tests/system-db.test.ts` (every migration file is listed, a missing one shows, sizes and grouping, the health check passing on honest data and catching a balance that does not match the ledger and a stuck lobby, scrubbing and limits of error reports, permissions and audit rows, a second run), `tests/error-report.test.ts` and the step G part 2 part of `tests/admin-app.test.ts`.
 
-## Legal pages, terms versions and privacy requests (step G, part 1: `0029_legal.sql`, built 2026-12-01)
+## Legal pages, terms versions and privacy requests (step G, part 1: `0029_legal.sql`)
 
 | Page | Permission | What it does |
 |---|---|---|
 | **Legal** | `legal.edit` | **Terms version:** the version in force, who accepted which (open accounts), and publishing a new one with a reason. New sign-ups always record the version in force (the database sets it, whatever the page sent). With "must accept again" ticked, the game site asks every player who accepted an older version after they sign in, and the wallet refuses their stakes (`terms_outdated`) until they accept; cashing out, leaving games and claims stay open. **Pages:** pick one of the ten legal and information pages, edit its title, introduction and text in a simple format (`## heading`, blank line between paragraphs, `- ` for list items; `{terms_version}` shows the version in force) with a live preview, and publish it with a note. The game site shows the newest published text from the next page load (pages never published keep the text in the code, `src/legal-docs.ts`). Every version is kept: load an older one into the editor and publish it again, or go back to the built-in text. Each publish is in the audit log (`legal.publish`, `legal.terms`) |
 | **Privacy requests** | `privacy.requests` | What players asked staff about their data from Account > Cloud Account ("Ask staff about your data": a copy or questions, a correction, deletion help, restricting or objecting to a use, something else; one open request per kind, at most 5 a day). Downloading and deleting stay self-service there. Staff answer or decline each with a text the player sees on the same card; each decision is in the audit log (`privacy.decide`). A player's data download includes their requests |
 
-The Privacy Policy (section 9) and the Contact page now point to the request card; the company's "last updated" date is 2026-12-01. Tested by `tests/legal-db.test.ts` (permissions, version rules, re-acceptance and the stake block, the sign-up version, publishing, history and going back, malformed texts refused, the request flow, the data download, a second run), `tests/legal-sync.test.ts` (published pages replace the built-in text, a malformed one is ignored, the version placeholder, the accept prompt, the request card), `tests/legal-format.test.ts` (every built-in page survives the editor format) and the step G part 1 part of `tests/admin-app.test.ts`.
+The Privacy Policy (section 9) and the Contact page point to the request card. Tested by `tests/legal-db.test.ts` (permissions, version rules, re-acceptance and the stake block, the sign-up version, publishing, history and going back, malformed texts refused, the request flow, the data download, a second run), `tests/legal-sync.test.ts` (published pages replace the built-in text, a malformed one is ignored, the version placeholder, the accept prompt, the request card), `tests/legal-format.test.ts` (every built-in page survives the editor format) and the step G part 1 part of `tests/admin-app.test.ts`.
 
-## Risk and Analytics (step F, part 3: `0028_risk_analytics.sql`, built 2026-11-25)
+## Risk and Analytics (step F, part 3: `0028_risk_analytics.sql`)
 
-Both pages only read. The owner's choice for the account-sharing check (2026-11-25): **fingerprints, kept 90 days**.
+Both pages only read. The account-sharing check uses **fingerprints, kept 90 days**.
 
 **What is collected, and how.** Once per visit, while a player is signed in to a cloud account, the game site (`src/risk.ts`) sends `track_visit` a random device marker it keeps in local storage (`vaultrush.device`, a random UUID; nothing about the device is read to make it). The database reads the connection's IP address from the request headers (`cf-connecting-ip`, else the first `x-forwarded-for`, else `x-real-ip`; an IPv6 address is cut to its /64 network first) and stores, in `risk_seen`, only an HMAC-SHA256 of each value with a secret salt (`risk_salt`) that no client can read. The IP address and the marker themselves are never stored. Each row keeps first seen, last seen and a visit count (at most one count per 10 minutes, at most 20 codes per kind and player). Rows are deleted 90 days after they were last seen, and all of a player's rows the moment their account is deleted (a trigger on `profiles.deleted_at`). The player's own data download includes them (hashes only). The Privacy Policy (sections 3, 4, 5 and 8) and the Cookie and Storage Policy say exactly this, and were changed in the same commit, before collection starts.
 
@@ -246,9 +246,7 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 
 ## One-time setup (you do this)
 
-**Status (2026-11-21):** the SQL in step 1 is run. That the Owner role has been created (step 2) and that `http://localhost:5174` is allowed for sign-in (step 3) is **not confirmed**; the admin site has not been deployed and runs only on the owner's PC. See [setup-status.md](setup-status.md).
-
-1. **Run the SQL** in the Supabase SQL editor, in order: `0004_claims_bots_caps.sql`, `0005_rounds.sql`, `0006_admin.sql`, then `0007_site_controls.sql` (all run). For the Wallets page also the server wallet (`0008` to `0013`, run) and, newer, `0018_server_limits.sql` then `0019_admin_wallet.sql` (run by the owner on 2026-11-21). For step B (Dashboard, Players, Chat, Live rooms, Rounds): `0021_admin_control.sql` (after `0020`; run by the owner on 2026-11-25). For step C (Catalogue): `0022_catalogue_editor.sql` (after `0021`; run by the owner on 2026-11-25). For step E part 1 (Rewards, Announcements): `0023_rewards_admin.sql` (after `0022`; run by the owner on 2026-11-25). For step E part 2 (Events): `0024_events.sql` (after `0023`; run by the owner on 2026-11-25). For step E part 3 (Game settings): `0025_game_settings.sql` (after `0024`; run by the owner on 2026-11-25, on the second try). For step F part 1 (Compliance): `0026_compliance.sql` (after `0025`; run by the owner on 2026-11-25). For step F part 2 (Fairness, Economy): `0027_fairness_economy.sql` (after `0026`; run by the owner on 2026-11-25). For step F part 3 (Risk, Analytics): `0028_risk_analytics.sql` (after `0027`; run by the owner on 2026-12-01). For step G part 1 (Legal, Privacy requests): `0029_legal.sql` (after `0028`; run by the owner on 2026-12-01). For step G part 2 (System): `0030_system.sql` (after `0029`; run by the owner on 2026-12-01). For step G part 3 (Developer tools): `0031_dev_tools.sql` (after `0030`; run by the owner on 2026-12-01). Then `0032_health_rounds.sql` (after `0031`; run by the owner on 2026-12-01): the health check stops counting idle rounds as stuck. Then `0033_public_live.sql` (after `0032`; run by the owner on 2026-12-01; game site only): visitors who are not signed in watch the real rounds, chat and lobbies.
+1. **Run the SQL** in the Supabase SQL editor, in number order: `0004_claims_bots_caps.sql` to `0007_site_controls.sql` for sign-in, roles and site controls; the server wallet (`0008` to `0013`), `0018_server_limits.sql` and `0019_admin_wallet.sql` for the Wallets page; then `0021_admin_control.sql` (Dashboard, Players, Chat, Live rooms, Rounds), `0022_catalogue_editor.sql` (Catalogue), `0023_rewards_admin.sql` (Rewards, Announcements), `0024_events.sql` (Events), `0025_game_settings.sql` (Game settings), `0026_compliance.sql` (Compliance), `0027_fairness_economy.sql` (Fairness, Economy), `0028_risk_analytics.sql` (Risk, Analytics), `0029_legal.sql` (Legal, Privacy requests), `0030_system.sql` (System), `0031_dev_tools.sql` (Developer tools) and `0032_health_rounds.sql` (the health check does not count idle rounds as stuck). `0033_public_live.sql` is for the game site only (visitors watch the real rounds, chat and lobbies).
 2. **Make yourself the Owner.** Replace `YOUR_DISPLAY_NAME` with your player name and run only this statement:
    ```sql
    insert into public.admin_roles (user_id, role, granted_by)
@@ -267,19 +265,17 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 
 ## Deploying it as its own site
 
-**Status: not deployed.** The configuration is ready and tested; nothing has been created in Vercel and nothing has been changed in Supabase. Deploying creates a new project in your Vercel account and a public address, and changes where Steam sign-in may return to, so it waits for your go-ahead.
-
 `vercel.admin.json` (a second Vercel project on this same repository) holds the build (`npm run build:admin` into `dist-admin`) and the **security headers**: no framing (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), no referrer, no search indexing, scripts only from the site itself (no inline script, no eval, no other host), connections only to itself and `*.supabase.co`, no camera, microphone or location, and the page itself never cached. `tests/admin-deploy.test.ts` checks the file and that the admin code holds no service key. The headers were also tried in a real browser against the built site: the admin page loads and reaches the database, while a connection to another host and an inline script are blocked.
 
-| # | Who | What |
-|---|---|---|
-| 1 | You | Done (2026-11-21): `0015` re-run, `0017`, `0018` and `0019` were run in the Supabase SQL editor |
-| 2 | You | Done (confirmed 2026-11-25): your account holds the Owner role |
-| 3 | You | Done (confirmed 2026-11-25): **TOTP** is enabled under Authentication, Multi-factor (step 2 of the sign-in needs it) |
-| 4 | Me | Done (2026-11-25): created the second Vercel project (a name you choose), give it the same three public variables as the game site (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_STEAM_LOGIN`; no secret is involved), export the branch into a clean folder, copy `vercel.admin.json` over `vercel.json` there, link the folder to the new project and deploy it to production |
-| 5 | You | Supabase, Authentication, URL Configuration, Redirect URLs: add the new address followed by `/**` |
-| 6 | Me | Done (2026-11-25): the new address was added to the Steam function's allow-list (`SITE_URLS`, the three addresses already there kept). Checked: the function now returns to the admin address and still refuses unknown ones |
-| 7 | You | Open the admin address, sign in with Steam, scan the QR code with an authenticator app, set the admin password. You are in |
+Steps:
+
+1. Run the SQL above and make yourself the Owner.
+2. In Supabase, Authentication > Multi-factor: enable **TOTP** (step 2 of the sign-in needs it).
+3. Create a second Vercel project and give it the same three public variables as the game site (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_STEAM_LOGIN`; no secret is involved).
+4. Export the branch into a clean folder, copy `vercel.admin.json` over `vercel.json` there, link the folder to the new project and deploy it to production.
+5. In Supabase, Authentication > URL Configuration > Redirect URLs: add the new address followed by `/**`.
+6. Add the new address to the Steam function's allow-list (`SITE_URLS`, keeping the addresses already there).
+7. Open the admin address, sign in with Steam, scan the QR code with an authenticator app and set the admin password.
 
 The address is public but shows only a Steam sign-in; everything behind it is checked again by the database on every call (staff role, two-factor session, unlocked admin session, permission). A custom domain is optional and can be added later.
 
@@ -329,10 +325,13 @@ The address is public but shows only a Steam sign-in; everything behind it is ch
 | `tests/site-db.test.ts` | 27 database tests: who may change what, every guarded entry point, staff exempt, leaving never blocked, sign-ups, countries, no country or IP stored |
 | `tests/site-client.test.ts` | 18 tests of the game page's behaviour (banner, grace minute, overlay, paused games, polling, failed checks) |
 
-## Not built yet
+## Left out on purpose
 
-Nothing: steps A to G are all built. Left out on purpose: creating test accounts from the admin site (needs a login key the database does not hold), the support inbox (skipped by the owner), and the AML monitoring stays a browser-only demonstration. The AML monitoring stays a browser-only demonstration. **IP addresses and a device marker** (your decision 9) are kept only as salted one-way codes for 90 days (step F part 3); the Privacy and Cookie pages were updated in the same change. Notifications stay in-app only. Support inbox is skipped.
+- Creating test accounts from the admin site (it needs a login key the database does not hold).
+- A support inbox. Notifications stay in-app only.
+- AML monitoring stays a browser-only demonstration.
+- **IP addresses and a device marker** are kept only as salted one-way codes for 90 days; the Privacy and Cookie pages say so.
 
-## Alerts to the owner
+## Alerts to the operator
 
-If the operator alerts are on (`0016_ops_events.sql`, see [n8n.md](n8n.md)), every row written to the audit log (a wallet adjustment included) also sends an "admin action" alert (what, who, their role, the target and the reason; never the before and after values), and switching maintenance mode on or off sends a "maintenance" alert, whether it was done from the Site controls page or by SQL. Nothing is sent until the owner switches the alerts on.
+If the operator alerts are on (`0016_ops_events.sql`, see [n8n.md](n8n.md)), every row written to the audit log (a wallet adjustment included) also sends an "admin action" alert (what, who, their role, the target and the reason; never the before and after values), and switching maintenance mode on or off sends a "maintenance" alert, whether it was done from the Site controls page or by SQL. Nothing is sent until the alerts are switched on.

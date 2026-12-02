@@ -103,7 +103,7 @@ n8n/                 importable n8n workflows and the Docker setup for the opera
 
 `initAuth()` decides who is signed in:
 
-- **Backend configured (the live site and the owner's local setup: the two Supabase variables are set):** signed in means a Supabase session exists; this is checked asynchronously and the page starts signed out until it is known.
+- **Backend configured (the two Supabase variables are set):** signed in means a Supabase session exists; this is checked asynchronously and the page starts signed out until it is known.
 - **No backend configured (a fresh clone without `.env`, and the tests):** signed in means a browser account is active (`vaultrush.active` in `localStorage`).
 
 It then calls `setAuthed(...)` in `state.ts`.

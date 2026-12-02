@@ -17,7 +17,7 @@ import { DEV_PAGES } from './pages-dev.js';
 export interface PageCtx { api: AdminApi; status: Status; perms: string[]; toast: (m: string, k?: 'info' | 'ok' | 'error') => void; reload: () => void; lock: () => Promise<void> }
 export interface Page { title: string; perm?: string; render(el: HTMLElement, c: PageCtx): Promise<void> }
 
-/** The whole plan, in order (docs/admin-panel-proposal-2026-11-21.md). */
+/** The whole plan, in order. */
 export const ROADMAP: { step: string; title: string; items: string; state: 'done' | 'partial' | 'next' | 'later' }[] = [
   { step: 'A', title: 'Admin site, roles, permissions, audit log, explorer', items: 'This site: three-step sign-in, staff roles, editable permissions, audit log, read-only data explorer', state: 'done' },
   { step: 'B', title: 'Control and visibility', items: 'Dashboard, players with notes and tags, account actions (mute, warn, betting and site bans, sign-out, rename, claim reset, closing), chat moderation (English room), live rooms, round control, site controls (maintenance, notice, game switches, sign-ups, country restrictions)', state: 'done' },

@@ -1,6 +1,6 @@
 # Vaultrush backend (Supabase)
 
-The live site uses it (the two Supabase variables are set; see [../docs/setup-status.md](../docs/setup-status.md)). Without it (a fresh clone with no `.env`) the site runs entirely in the browser. With it, a signed-in player's wallet, items, rewards, bets and seeds live in Postgres.
+Without it (a fresh clone with no `.env`) the site runs entirely in the browser. With it, a signed-in player's wallet, items, rewards, bets and seeds live in Postgres.
 
 ## What is implemented
 
@@ -36,8 +36,8 @@ The live site uses it (the two Supabase variables are set; see [../docs/setup-st
 | **Admin step E part 1**: reward settings (faucet, rakeback, calendar, race prizes) read by the reward functions and the page, promo-code management, announcements shown through the site status | `migrations/0023_rewards_admin.sql` (after 0022) |
 | **Admin step C, the catalogue editor**: case versions you can restore, the published catalogue the game site reads, editing cases with checks (chances add up to 100%, 70% to 98% return, real items only, no re-pricing while a waiting battle uses the case), switching cases on and off. **Re-running 0015 afterwards undoes edits** | `migrations/0022_catalogue_editor.sql` (after 0021) |
 | **Admin step B**: player notes and tags, mutes, warnings, betting and site bans, sign-out, rename, claim reset, closing accounts; chat moderation (remove, clear, pin, staff messages, lock, slow mode, links, blocked words, player reports); live-room and round tools; the dashboard | `migrations/0021_admin_control.sql` (after 0020) |
-| **Rate limits**: chat at most one message per 2 seconds and 10 a minute; promo codes at most 10 wrong tries per 10 minutes | `migrations/0020_rate_limits.sql` (a chat trigger, `promo_attempts`, a new `redeem_promo`; see `../docs/audit-2026-11-22.md`) |
-| **Operator alerts and a daily report** for n8n (off until switched on, and now switched on in the live project; the settings table is readable by nobody but the owner) | `migrations/0016_ops_events.sql`: `ops_settings`, `ops_notify()`, `ops_daily_report()` (see `../docs/n8n.md`) |
+| **Rate limits**: chat at most one message per 2 seconds and 10 a minute; promo codes at most 10 wrong tries per 10 minutes | `migrations/0020_rate_limits.sql` (a chat trigger, `promo_attempts`, a new `redeem_promo`) |
+| **Operator alerts and a daily report** for n8n (off until switched on; the settings table is readable by nobody but the owner) | `migrations/0016_ops_events.sql`: `ops_settings`, `ops_notify()`, `ops_daily_report()` (see `../docs/n8n.md`) |
 
 Every game and reward now runs on the server (migrations 0008 to 0012, see ../docs/server-wallet.md). Every responsible-play limit is on the server since migration 0018, and the admin wallet tools since 0019. Still to come: KYC and AML on the server, and wiring the chat UI to the realtime table.
 

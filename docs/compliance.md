@@ -12,7 +12,7 @@ Everything here is a **demonstration** for a play-money site. No gambling licenc
 - **18+ confirmation.** A tickbox when registering, and the database function `complete_signup` refuses a profile without it. Signed-in browser accounts also get an age gate if the confirmation is missing.
 - **Self-assessment.** A short PGSI-style questionnaire with links to free support organisations (Responsible play page, `#/responsible`).
 
-### Where the limits are enforced (`0018_server_limits.sql`, since 2026-11-21)
+### Where the limits are enforced (`0018_server_limits.sql`)
 
 Before this migration only the maximum bet and the daily loss limit could exist on the server, and nothing in the page ever sent them; weekly and monthly loss limits, the daily wager limit, the play-time limit, cool-offs and self-exclusion lived only in the browser, so a reload, another browser or an edited page could get around them. Now `wallet_gate()` is the one gate that **every stake passes** (bets, case openings, upgrades, coinflips, battles, Crash, Double), and it refuses with its own message:
 
@@ -40,7 +40,7 @@ Before this migration only the maximum bet and the daily loss limit could exist 
 | 1 | Verify email and date of birth | 25,000 |
 | 2 | Full identity check (simulated document step plus mock sanctions and PEP screening) | 50,000 |
 
-The cap applies to one stake: a bet, a case opening, an upgrade stake, a coinflip, a Crash or Double bet, or the whole cost of a case battle. So **verification is only needed above 10,000 coins**. Until 2026-11-21 the caps were 1,000 / 2,500 / 5,000; migration `0017_bet_caps.sql` and `TIER_MAX_BET` in `src/kyc.ts` hold the numbers (a test checks they agree).
+The cap applies to one stake: a bet, a case opening, an upgrade stake, a coinflip, a Crash or Double bet, or the whole cost of a case battle. So **verification is only needed above 10,000 coins**. Migration `0017_bet_caps.sql` and `TIER_MAX_BET` in `src/kyc.ts` hold the numbers (a test checks they agree).
 
 **On the server (since `0026`):** the tiers above are reached in the browser demonstration only. The level the database uses for the cap is raised by staff: a player with a cloud account asks for the next level in Account, Verification, and staff approve or decline it on the admin site's Compliance page (a manual decision, no documents). Staff can also start or extend a break or self-exclusion and tighten a limit for a player, never the other way (see admin-site.md).
 
@@ -80,7 +80,7 @@ Because coins cannot actually be withdrawn, these rules run against a simulated 
 
 ## Footer and legal pages (`footer.ts`, `views/legal.ts`, `company.ts`)
 
-Added 2026-11-21 after reading the legal pages and footers of three comparable operators (Cobalt Lab, Bandit.camp, Clash.gg). What they have in common, and what Vaultrush now has in its own words:
+What comparable operators' legal pages and footers have in common, and what Vaultrush has in its own words:
 
 | Pattern seen on the reference sites | Vaultrush |
 |---|---|

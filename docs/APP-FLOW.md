@@ -1,6 +1,6 @@
 # App flow
 
-The screens of Vaultrush, how people move between them, and the main journeys from start to finish. Last updated 2026-11-25. Routes are defined in `src/app.ts`.
+The screens of Vaultrush, how people move between them, and the main journeys from start to finish. Routes are defined in `src/app.ts`.
 
 ## Navigation
 

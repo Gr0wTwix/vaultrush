@@ -1,75 +1,123 @@
-# Vaultrush (play-money prototype)
+# Vaultrush
 
-An original skin-game site prototype. **Play money only**: coins can't be bought or withdrawn.
+An original skin-game site: case opening, case battles, Crash, Double, Plinko, Mines, Coinflip and Upgrade, with real Counter-Strike 2 items, live multiplayer, a chat, rewards and a separate admin site.
 
-- **Games**: case opening (1–6 at once, a normal and a fast open, ticket ranges), case battles (6 formats incl. 2v2/3v3, 7 modes), crash (partial cash-outs), double (Triple Green pool), plinko, mines (4×4–8×8), multi-coin flip, upgrade (under/over).
-- **Rewards**: levels/XP, instant/daily/weekly rakeback, welcome and daily free cases, level cases every 10 levels, promo codes, 7-day login streak, daily race leaderboard.
-- **Platform**: live drops and bets, chat with coin rain, an account window (profile, history, transactions, settings, self-exclusion), and a provably fair seed system with a verifier for every game.
-- **Items**: 14,411 real Counter-Strike 2 skins with pictures and prices (Skinport, at 1.64 coins per dollar); the Upgrade page searches them all (see [docs/real-catalogue.md](docs/real-catalogue.md)).
-- **Operations**: for cloud accounts the coins, items and every game run on the server (Supabase); an admin site (on localhost for now); operator alerts and a daily report through n8n, switched on and running on the owner's PC ([docs/n8n.md](docs/n8n.md)). What is set up and what is not: [docs/setup-status.md](docs/setup-status.md).
+> **Play money only.** Coins have no cash value and can never be bought, sold or withdrawn. Vaultrush is a demonstration, not a gambling service.
 
-## Stack
+![Home page](docs/screenshots/home.png)
 
-TypeScript, [Vite](https://vite.dev) and [Vitest](https://vitest.dev). No framework: views are plain modules that render into the page, and state is kept in `localStorage` for browser accounts and in the database for cloud accounts.
+| | |
+|---|---|
+| ![Opening a case](docs/screenshots/case-open.png) | ![Case battles](docs/screenshots/battles.png) |
+| ![Crash](docs/screenshots/crash.png) | ![Double](docs/screenshots/double.png) |
+
+## Features
+
+**Games**
+- **Cases**: 50 cases built from 14,411 real CS2 skins, open 1 to 6 at once, a normal and a fast spin, ticket ranges shown for every item.
+- **Case battles**: 6 formats (including 2v2 and 3v3), 7 modes, house bots to fill seats.
+- **Crash** with partial cash-outs and auto cash-out, **Double** with the Triple Green pot, **Plinko** (3 risks, 8 to 16 rows), **Mines** (4×4 to 8×8), **Coinflip** and **Upgrade** (under/over, any skin as the target).
+
+**Fairness**
+- Every result is provably fair (HMAC-SHA256 server seed, client seed and nonce) and can be re-checked on the Fairness page.
+- The page can also simulate each game's return in the browser, and the RNG lab tests the random numbers.
+
+**Live**
+- Shared Crash and Double rounds driven by the database clock, real battle and coinflip lobbies, a chat with coin rain, and a live feed of other players' drops and bets.
+- Signed-out visitors watch the real rounds, chat and lobbies read-only, without ever receiving another player's account id.
+
+**Rewards**
+- Free coins every 10 minutes, levels and XP, instant / daily / weekly rakeback, welcome, daily and level crates, a 7-day login calendar, promo codes and a daily race.
+
+**Accounts and responsible play**
+- Sign-in with e-mail, Google or Steam, plus an optional authenticator code.
+- Loss, wager and time limits, breaks and self-exclusion, all enforced by the database.
+- A reality check, and sandbox identity (KYC) and anti-money-laundering (AML) checks.
+- Players can download or delete their data.
+
+**Admin site**
+- A separate site with a three-step staff sign-in (Steam, authenticator, admin password), roles and permissions, and an append-only audit log.
+- Pages for players, chat moderation, live rooms and rounds, the case catalogue, rewards and events, game settings, compliance, fairness and economy, risk, legal texts, system health and developer tools.
+
+**Operations**
+- Optional operator alerts and a daily report sent through n8n to a chat channel.
+
+## How it works
+
+The site runs in one of two modes, chosen when it is built:
+
+- **Browser-only** (no database configured): accounts, coins and every game live in the browser's storage. This is what a fresh clone runs, and what the tests use.
+- **Supabase** (database configured): coins, items, bets and seeds live in Postgres. Every bet, payout and reward is decided by a database function, and the page only shows the answer. Row-level security covers every table, and players never call internal helpers.
+
+Live features use Supabase Realtime for signed-in players. Signed-out visitors read through functions that leave out account ids, and their pages check for changes every few seconds.
+
+More detail is in [docs/architecture.md](docs/architecture.md).
+
+## Tech stack
+
+- **TypeScript** with **Vite**, no UI framework: each page is a plain module that renders into the document.
+- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 37 SQL migration files.
+- **Vitest** with happy-dom for the pages, and PGlite to run every migration in an in-process Postgres.
+- Hosted as two static sites on **Vercel** (game and admin), each with its own strict security headers.
+- **n8n** (Docker) for operator alerts.
 
 ## Run it
 
+Node 22.12 or newer is required.
+
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev          # game site at http://localhost:5173
+npm run dev:admin    # admin site at http://localhost:5174
 ```
+
+Without a `.env` the game site runs browser-only. To connect a database, copy `.env.example` to `.env`, fill in your Supabase project's URL and publishable key, and run the SQL files in `supabase/migrations` in number order (see [docs/deploy-and-workflow.md](docs/deploy-and-workflow.md)).
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Dev server with hot reload |
-| `npm run build` | Type-checks, then builds the site into `dist/` |
-| `npm run preview` | Serves the production build locally |
-| `npm run typecheck` | `tsc` with the loose config (whole app) and the strict config (game core) |
-| `npm test` | About 800 tests: the fairness maths, odds tables, wallet rules and verifier, plus in-process Postgres tests of every migration |
-| `npm run build:catalogue` | Refreshes the CS2 items, prices and cases (see [docs/real-catalogue.md](docs/real-catalogue.md)) |
+| `npm run dev` | Game site with hot reload |
+| `npm run dev:admin` | Admin site with hot reload |
+| `npm run build` / `npm run build:admin` | Type-check, then build into `dist/` / `dist-admin/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | The loose config (whole app) and the strict config (game core) |
+| `npm test` | All tests: game maths and odds, wallet rules, pages, and every SQL migration in PGlite |
+| `npm run build:catalogue` | Refresh the CS2 items, prices and cases |
 
-Node 22.12 or newer is required.
-
-## Structure
+## Project structure
 
 ```
-index.html            app shell (Vite entry)
-public/assets/        images served as-is: cases, home
-public/catalogue/     the whole CS2 item catalogue (search index and item files), loaded on demand; generated
-n8n/                  importable n8n workflows and the Docker setup: operator alerts and a daily report (docs/n8n.md)
-scripts/              build-catalogue.mjs: downloads the CS2 items and prices and writes the catalogue, cases and SQL
-supabase/             SQL migrations 0001 to 0016 and the Edge Functions (docs/architecture.md)
-src/app.ts            router, sidebar, top bar, live-drop ticker, chat button
-src/types.ts          shared domain types
-src/fair.ts           provably fair (HMAC-SHA256) + every game's maths and payout tables   [strict]
-src/state.ts          balance, inventory, XP/levels, rakeback, bet history, self-exclusion   [strict]
-src/data.ts           the cases and reward cases (generated, with the items inside them), grades, helpers [strict]
-src/catalogue.ts      the full real CS2 catalogue, loaded on demand (search, paging, items an inventory holds)
-src/verify.ts         bet re-computation, house-edge simulation, uniformity test            [strict]
-src/race.ts           daily race standings (simulated rivals) and prize payout              [strict]
-src/feed.ts           simulated live drops and bets (stand-in for a WebSocket feed)         [strict]
-src/account.ts        account window; src/chat.ts simulated chat and coin rain
-src/fx.ts, sfx.ts     canvas particle effects and generated Web Audio sounds
-src/ui.ts, art.ts     shared UI helpers and case pictures; item pictures
-src/views/*.ts        one file per page
-src/css/*.css         styles, bundled by Vite
-tests/                Vitest suites
+index.html, src/          game site: app.ts (router and shell), views/ (one file per page), css/
+src/fair.ts, verify.ts    provably fair maths, payout tables and the verifier              [strict]
+src/state.ts, wallet.ts   browser wallet and the server wallet client
+src/live.ts, rounds.ts    live lobbies, chat, presence, shared Crash and Double rounds
+admin/, src/admin/        admin site: entry page, sign-in chain and one module per page group
+supabase/migrations/      the database: tables, row-level security and every game, wallet and admin function
+supabase/functions/       Edge Functions for Steam sign-in
+public/                   images and the generated CS2 catalogue (loaded on demand)
+scripts/                  build-catalogue.mjs: downloads items and prices, writes the catalogue, cases and SQL
+n8n/                      importable workflows and the Docker setup for operator alerts
+tests/                    Vitest suites
+docs/                     how each part works
 ```
 
-Files marked **[strict]** are checked with `strict: true` (`tsconfig.strict.json`). The view files are checked with the looser `tsconfig.json`, where DOM helpers return `any`; tightening them is the next step.
+Files marked **[strict]** are also checked with `strict: true` (`tsconfig.strict.json`).
 
-## House edge settings
+## House edge
 
-`HOUSE` in `src/fair.ts`: cases 90% RTP, crash/mines/plinko/coinflip 97%, upgrade 95% (max 80% chance), double 93.3%. The tests recompute these from the real functions, and the Fairness page can simulate them in the browser. Demo promo codes are in `src/views/rewards.ts`.
+Set in `HOUSE` in `src/fair.ts`:
 
-## Deploying
+| Game | Return to player |
+|---|---|
+| Cases | 90% |
+| Crash, Mines, Plinko, Coinflip | 97% |
+| Upgrade | 95% (the chance is capped at 80%) |
+| Double | 93.3% |
 
-`vercel.json` runs `npm ci` and `npm run build` and serves `dist/`. The repository also has a GitHub Actions workflow (`.github/workflows/ci.yml`) that type-checks, tests and builds every push to any branch and every pull request (see [docs/setup-status.md](docs/setup-status.md)).
-
-## Going to production
-
-Move every outcome and the server seed to a backend (Node + Postgres + Redis + WebSockets), add real auth, and only add deposits or withdrawals with a gambling licence, KYC/AML and responsible-gambling tools.
+The tests recompute these from the real functions.
 
 ## Documentation
 
-What is set up and what is not ([docs/setup-status.md](docs/setup-status.md)), how it is built, how accounts and Google/Steam sign-in work, the compliance tooling, deployment steps and the project history are in [docs/](docs/README.md).
+How each part works is in [docs/](docs/README.md):
+- [architecture](docs/architecture.md), [accounts and sign-in](docs/accounts-and-auth.md), the [server wallet](docs/server-wallet.md)
+- [live multiplayer](docs/live-multiplayer.md), the [item catalogue](docs/real-catalogue.md), [compliance tools](docs/compliance.md)
+- the [admin site](docs/admin-site.md), [n8n alerts](docs/n8n.md), [testing](docs/TESTING-GUIDE.md), and [deploying](docs/deploy-and-workflow.md)

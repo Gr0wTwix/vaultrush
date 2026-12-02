@@ -26,7 +26,7 @@ The top-right **Log in** button opens the popup. Signing out is in the avatar me
 
 ## Two modes
 
-The mode is chosen when the site is built, by two variables. **The live site and the owner's local setup run in Supabase mode (cloud accounts):** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set in `.env` and in Vercel Production (checked 2026-11-21, see [setup-status.md](setup-status.md)). The browser-only mode is the fallback for when they are **not** set: a fresh clone with no `.env`, and the test run (which blanks them on purpose).
+The mode is chosen when the site is built, by two variables. When `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set (in `.env` locally, in the hosting environment for production) the site runs in **Supabase mode** (cloud accounts). The browser-only mode is the fallback for when they are **not** set: a fresh clone with no `.env`, and the test run (which blanks them on purpose).
 
 ### 1. With Supabase: cloud accounts (what the live site uses)
 

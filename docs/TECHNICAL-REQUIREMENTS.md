@@ -1,6 +1,6 @@
 # Technical requirements
 
-What Vaultrush is built on, what it must do, and the limits it works within. Last updated 2026-11-25. For the folder layout see [architecture.md](architecture.md); for what is set up on the real project see [setup-status.md](setup-status.md).
+What Vaultrush is built on, what it must do, and the limits it works within. For the folder layout see [architecture.md](architecture.md).
 
 ## Purpose and hard limits
 
@@ -42,7 +42,7 @@ What Vaultrush is built on, what it must do, and the limits it works within. Las
 
 | Area | Requirement |
 |---|---|
-| Security | No secret in the page or the repository; row-level security on every table; clients cannot call helper functions; strict security headers (CSP with scripts only from the site, no framing); rate limits on chat and promo codes; admin actions audited. See the security sections of [audit-2026-11-22.md](audit-2026-11-22.md) |
+| Security | No secret in the page or the repository; row-level security on every table; clients cannot call helper functions; strict security headers (CSP with scripts only from the site, no framing); rate limits on chat and promo codes; admin actions audited |
 | Privacy | No country is stored (the header is read and thrown away) and no IP address is stored in readable form: the account-sharing check keeps only salted one-way codes of the IP address and a random device marker, for 90 days, as the Privacy and Cookie pages say; personal data never in the public repository |
 | Integrity | A stake and its result happen in one database transaction; a payout is never made twice; a repeated admin adjustment pays once |
 | Layout | Works from 375 px phones to wide desktops without sideways page scrolling; big battles scroll sideways on phones |
@@ -66,4 +66,4 @@ What Vaultrush is built on, what it must do, and the limits it works within. Las
 - A live game's stake counts toward the loss limits only when its round settles.
 - Item pictures load from Valve's servers.
 - The 25 newest case pictures are placeholders.
-- SQL changes are run by hand by the owner, in order, before the matching site deploy.
+- SQL changes are run by hand, in order, before the matching site deploy.

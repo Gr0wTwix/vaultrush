@@ -1,6 +1,6 @@
 # Live multiplayer
 
-Added 2026-11-21. Signed-in cloud players can now play **case battles** and **coinflip** against each other, chat in a shared chat, and see each other's bets and drops. Everything is still play money.
+Signed-in cloud players can play **case battles** and **coinflip** against each other, chat in a shared chat, and see each other's bets and drops. Everything is still play money.
 
 ## What is live, and what is not
 
@@ -17,7 +17,7 @@ Added 2026-11-21. Signed-in cloud players can now play **case battles** and **co
 
 Simulated opponents, lobbies, chat lines and coin rain are shown only when live games are **off** (signed out, no cloud backend, or `0002_live.sql` not applied yet).
 
-**Status (2026-11-21):** on the live project `0002` and `0005` (and everything up to `0016`) are applied, so signed-in players get the real lobbies and shared rounds. A test with two real people at once has **not** been confirmed (see [setup-status.md](setup-status.md)).
+With `0002` and `0005` applied, signed-in players get the real lobbies and shared rounds; with `0033`, signed-out visitors watch them read-only.
 
 ## Turning it on
 
@@ -45,7 +45,7 @@ Fairness: the seed hash is public from the round's creation; `float = HMAC-SHA25
 
 **What is still simulated here:** the Triple Green pool in Double (it still creeps up locally) and the history of rounds before you arrived (loaded from the database when available). Without `0005`, or when signed out, Crash and Double fall back to the earlier solo rounds with simulated players.
 
-> **Update 2026-11-21:** with migrations 0008 to 0012 the server now holds the stakes and pays the winners for every game, so the browser-side payout bookkeeping described in this section no longer applies once the server wallet is on. See [server-wallet.md](server-wallet.md). The text below describes the earlier play-money design that the page still falls back to without the wallet migrations.
+> **Note:** with migrations 0008 to 0012 the server holds the stakes and pays the winners for every game, so the browser-side payout bookkeeping described in this section no longer applies once the server wallet is on. See [server-wallet.md](server-wallet.md). The text below describes the earlier play-money design that the page still falls back to without the wallet migrations.
 
 ## Trust model (read this before relying on it)
 
@@ -81,7 +81,7 @@ Tested in `tests/live-db.test.ts` (runs the real SQL in PGlite):
 
 ## Known limits
 
-- Tested with a fake server in `tests/live-client.test.ts` and `tests/live-battles.test.ts`, and the SQL in PGlite. The owner has since played with two real people at once on the live project (confirmed 2026-11-22); there is still no automated test against a real Supabase project.
+- Tested with a fake server in `tests/live-client.test.ts` and `tests/live-battles.test.ts`, and the SQL in PGlite. There is no automated test against a real Supabase project.
 - Chat messages carry the profile name, so Anonymous mode cannot hide it; chatting while Anonymous is on shows an explanation instead of sending.
 - A waiting game is cancelled and refunded when its creator leaves the page. If the tab is closed instead, the next sign-in cancels and refunds it (or pays it, if someone joined meanwhile).
 - The browser that stakes can disappear before the server confirms; in that rare case the stake can be lost or, for a refund, delayed to the next sign-in.
