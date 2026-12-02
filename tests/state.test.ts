@@ -52,11 +52,12 @@ describe('wallet', () => {
 
 describe('verification cap and responsible-gambling gate', () => {
   it('explains a bet that is above the unverified cap, and lifts it with verification', () => {
-    state.balance = 1000;
-    expect(debit(51)).toBe(false);
-    expect(debitError(51)).toMatch(/higher verification level/);
+    state.balance = 100_000;
+    expect(debit(10_000)).toBe(true);                     // up to 10,000 needs no verification
+    expect(debit(10_001)).toBe(false);
+    expect(debitError(10_001)).toMatch(/higher verification level/);
     state.kyc.tier = 1;
-    expect(debit(51)).toBe(true);
+    expect(debit(10_001)).toBe(true);
   });
   it('blocks all bets until the player confirms they are 18+', () => {
     resetAccount();
@@ -125,5 +126,30 @@ describe('reset', () => {
     expect(state.balance).toBe(START_BALANCE);
     expect(state.stats).toEqual({ wagered: 0, won: 0, bets: 0 });
     expect(state.history).toEqual([]);
+  });
+});
+
+describe('separate accounts on one browser', () => {
+  it('each account keeps its own coins, and signing out shows a blank state', async () => {
+    const { state, setAuthed, save } = await import('../src/state.js');
+    localStorage.clear();
+    setAuthed(true, 'c-alice'); expect(state.balance).toBe(100);
+    state.balance = 7; save();
+    setAuthed(false); expect(state.balance).toBe(0);
+    setAuthed(true, 'c-bob'); expect(state.balance).toBe(100);   // not Alice's 7
+    state.balance = 55; save();
+    setAuthed(true, 'c-alice'); expect(state.balance).toBe(7);   // switching straight to another person reloads that person
+    setAuthed(true, 'c-bob'); expect(state.balance).toBe(55);
+    setAuthed(true, '');                                          // restore the shared default for other tests
+  });
+
+  it('each account has its own provably fair seeds', async () => {
+    const { useFairFor, getFair } = await import('../src/fair.js');
+    localStorage.clear();
+    const a = (await useFairFor('c-alice')).serverSeed;
+    const b = (await useFairFor('c-bob')).serverSeed;
+    expect(a).not.toBe(b);
+    expect((await useFairFor('c-alice')).serverSeed).toBe(a);
+    expect(getFair().serverSeed).toBe(a);
   });
 });

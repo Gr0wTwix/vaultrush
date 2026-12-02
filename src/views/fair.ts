@@ -3,6 +3,8 @@ import { getFair, setClientSeed, rotate, sha256, floatsFor, crashPoint, minePosi
 import { verifyAll, rtpTest, uniformityTest, SNIPPET } from '../verify.js';
 import { $, $$, esc, fmt, icon, toast } from '../ui.js';
 import { isAuthed, requireLogin } from '../state.js';
+import { serverWallet } from '../wallet.js';
+import { openAccount } from '../account.js';
 
 const GAMES = [['crash', 'Crash'], ['double', 'Double'], ['cases', 'Case opening'], ['battles', 'Case battles'], ['mines', 'Mines'], ['plinko', 'Plinko'], ['coinflip', 'Coinflip'], ['upgrade', 'Upgrade roll']];
 const pct = x => `${(x * 100).toFixed(2)}%`;
@@ -40,7 +42,7 @@ export function render(el) {
       </div>
 
       <div class="fair-grid">
-        ${isAuthed() ? `        <div class="panel">
+        ${isAuthed() && serverWallet() ? `<div class="panel"><div class="panel-head"><h2>Your seeds</h2></div><p class="muted">Your account runs on the server wallet: every bet is drawn by the database from a secret seed that never leaves it. Its hash is committed first; <b>Rotate seed</b> in <b>Account &rarr; Cloud account</b> reveals it, and each bet there is re-checked here in your browser with the verifier below.</p><button class="btn btn-primary" id="openCloud">Open my seeds and bets</button></div>` : isAuthed() ? `        <div class="panel">
           <div class="panel-head"><h2>Your seeds</h2></div>
           <div class="field"><label>Active server seed hash (SHA-256)</label><div class="mono box">${f.serverHash}</div></div>
           <div class="field"><label>Next server seed hash <span class="tag">committed</span></label><div class="mono box">${f.next.serverHash}</div><span class="muted small">This seed is already fixed. It becomes active when you rotate, so it cannot be chosen after seeing your bets.</span></div>
@@ -49,7 +51,7 @@ export function render(el) {
           <button class="btn btn-primary block" id="rot">Rotate &amp; reveal server seed</button>
           ${revealed.length ? `<h3>Revealed seeds</h3><div class="revealed">${revealed.slice(0, 10).map(r => `<div class="rev"><div class="small muted">Server seed (nonces 0–${Math.max(0, r.nonces - 1)}, last client seed <b>${esc(r.clientSeed)}</b>)</div><div class="mono">${r.serverSeed}</div><div class="small muted">Committed hash <span class="mono">${r.serverHash.slice(0, 16)}…</span></div><button class="btn btn-sm btn-ghost use" data-s="${r.serverSeed}" data-c="${esc(r.clientSeed)}">Use in verifier</button></div>`).join('')}</div>` : ''}
         </div>
-        ` : `<div class="panel"><div class="panel-head"><h2>Your seeds</h2></div><p class="muted">Your seeds, nonce and revealed history belong to your account. Log in or register to get them.</p><button class="btn btn-primary block" id="seedLogin">Log in / Register</button></div>`}
+        ` : `<div class="panel"><div class="panel-head"><h2>Your seeds</h2></div><p class="muted">Your seeds, nonce and revealed history belong to your account. Log in or create a free account to get them.</p><button class="btn btn-primary block" id="seedLogin">Log in / Register</button></div>`}
         <div class="panel">
           <div class="panel-head"><h2>Verifier</h2></div>
           <div class="field"><label>Game</label><select id="vg">${GAMES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
@@ -95,9 +97,12 @@ export function render(el) {
       </div>`;
 
     // ---- seeds
-    if (!isAuthed()) $('#seedLogin', el).onclick = () => requireLogin('Log in or register to get your own seeds.');
-    else $('#csSave', el).onclick = () => { setClientSeed($('#cs', el).value.trim()); toast('Client seed saved'); draw(); };
-    if (isAuthed()) $('#rot', el).onclick = async () => { await rotate(); toast('Server seed revealed and rotated'); draw(); };
+    if (!isAuthed()) $('#seedLogin', el).onclick = () => requireLogin('Log in or create a free account to get your own seeds.');
+    else if (serverWallet()) $('#openCloud', el).onclick = () => openAccount('cloud');
+    else {
+      $('#csSave', el).onclick = () => { setClientSeed($('#cs', el).value.trim()); toast('Client seed saved'); draw(); };
+      $('#rot', el).onclick = async () => { await rotate(); toast('Server seed revealed and rotated'); draw(); };
+    }
     $$('.use', el).forEach(b => b.onclick = () => { $('#vs', el).value = b.dataset.s; $('#vc', el).value = b.dataset.c; $('#vs', el).scrollIntoView({ block: 'center' }); });
     $('#copyCode', el).onclick = () => { navigator.clipboard?.writeText(SNIPPET).then(() => toast('Code copied'), () => toast('Select the code and copy it', 'error')); };
     $('#exp', el).onclick = () => {

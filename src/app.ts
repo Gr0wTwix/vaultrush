@@ -14,10 +14,22 @@ import { sfx } from './sfx.js';
 import { openAccount, applyUi } from './account.js';
 import { initRg } from './rgui.js';
 import { openAuth, initAuth, isSignedIn, localSignedIn, logout } from './auth.js';
+import { hideSplash } from './splash.js';
+import { syncCatalogue } from './catalogue-sync.js';
+import { syncRewards } from './rewards-sync.js';
+import { syncGameSettings } from './game-settings.js';
+import { syncLegal } from './legal-sync.js';
+import { initErrorReports } from './error-report.js';
+import { syncFlags } from './flags.js';
 import * as legal from './views/legal.js';
+import { renderFooter } from './footer.js';
 import * as responsible from './views/responsible.js';
 import * as rngLab from './views/rng.js';
 import { initChat } from './chat.js';
+import { initSite, gameOff, pausedPanel, GAME_OF_NAV } from './site.js';
+import { serverWallet, claimFaucet, visibleInventoryCount } from './wallet.js';
+import { initBarFx } from './barfx.js';
+import { maybeShowTips, wireTipsLink } from './tips.js';
 import * as home from './views/home.js';
 import * as cases from './views/cases.js';
 import * as battles from './views/battles.js';
@@ -35,23 +47,24 @@ import * as profile from './views/profile.js';
 import { settlePastRace } from './race.js';
 import { level } from './state.js';
 
+const MAIN_NAV = ['home', 'cases', 'battles', 'crash'];
 const NAV = [
   [null, 'Play'],
   ['#/', 'home', 'Home'], ['#/cases', 'cases', 'Cases'], ['#/battles', 'battles', 'Battles'], ['#/upgrade', 'upgrade', 'Upgrade'],
   [null, 'Originals'],
   ['#/crash', 'crash', 'Crash'], ['#/double', 'double', 'Double'], ['#/plinko', 'plinko', 'Plinko'],
-  ['#/mines', 'mines', 'Mines'], ['#/coinflip', 'coin', 'Coinflip'],
+  ['#/mines', 'mines', 'Mines'], ['#/coinflip', 'coinflip', 'Coinflip'],
   [null, 'Rewards'],
-  ['#/rewards', 'gift', 'Rewards'], ['#/leaderboard', 'trophy', 'Race'], ['#/fair', 'fair', 'Fairness'],
+  ['#/rewards', 'gift', 'Rewards'], ['#/leaderboard', 'race', 'Race'], ['#/fair', 'fair', 'Fairness'],
 ];
 
 type Route = [RegExp, (el: HTMLElement, ...args: string[]) => (() => void) | void, string];
 const ROUTES: Route[] = [
   [/^#\/double$/, double.render, 'double'],
   [/^#\/plinko$/, plinko.render, 'plinko'],
-  [/^#\/coinflip$/, coinflip.render, 'coin'],
+  [/^#\/coinflip$/, coinflip.render, 'coinflip'],
   [/^#\/rewards$/, rewards.render, 'gift'],
-  [/^#\/leaderboard$/, leaderboard.render, 'trophy'],
+  [/^#\/leaderboard$/, leaderboard.render, 'race'],
   [/^#\/profile$/, profile.render, 'profile'],
   [/^#?\/?$/, home.render, 'home'],
   [/^#\/cases$/, cases.renderList, 'cases'],
@@ -64,17 +77,26 @@ const ROUTES: Route[] = [
   [/^#\/mines$/, mines.render, 'mines'],
   [/^#\/fair$/, fair.render, 'fair'],
   [/^#\/responsible$/, responsible.render, 'fair'],
-  [/^#\/terms$/, legal.renderTerms, 'fair'],
-  [/^#\/privacy$/, legal.renderPrivacy, 'fair'],
+  [/^#\/(terms|privacy|cookies|refunds|aml|rules|ethics|disclaimer|about|contact)$/, legal.renderDoc, 'fair'],
   [/^#\/rng$/, rngLab.render, 'fair'],
   [/^#\/inventory$/, inventory.render, 'inventory'],
 ];
 
 function renderSidebar() {
   $('#sidebar').innerHTML = `
-    <a class="logo" href="#/" aria-label="Vaultrush home"><span class="logo-mark">${icon('bolt')}</span><span class="logo-text">VAULT<b>RUSH</b></span></a>
-    <div class="nav">${NAV.map(([href, ic, label]) => (href === null ? `<div class="nav-group">${ic}</div>` : `<a class="nav-link" href="${href}" data-nav="${ic}">${icon(ic)}<span>${label}</span></a>`)).join('')}</div>
+    <a class="logo" href="#/" aria-label="Vaultrush home"><img class="logo-img" src="brand/logo-dark.svg" alt="" width="170" height="32"></a>
+    <div class="nav">${NAV.map(([href, ic, label]) => (href === null ? `<div class="nav-group">${ic}</div>` : `<a class="nav-link" href="${href}" data-nav="${ic}"${MAIN_NAV.includes(ic) ? ' data-main' : ''}>${icon(ic)}<span>${label}</span></a>`)).join('')}
+      <button type="button" class="nav-link nav-more" id="navMore" aria-expanded="false" aria-controls="navSheet">${icon('menu')}<span>More</span></button></div>
+    <div class="nav-sheet" id="navSheet" hidden>${NAV.map(([href, ic, label]) => (href === null ? `<div class="nav-group">${ic}</div>` : `<a class="nav-link" href="${href}" data-nav="${ic}">${icon(ic)}<span>${label}</span></a>`)).join('')}</div>
     <div class="side-foot"><span class="pill-demo">PLAY MONEY</span></div>`;
+  // Phones: the bottom bar shows the four main pages and a More button that opens the full list.
+  const more = $('#navMore'), sheet = $('#navSheet');
+  const setSheet = (open: boolean): void => { sheet.hidden = !open; more.setAttribute('aria-expanded', String(open)); };
+  more.onclick = () => setSheet(sheet.hidden);
+  sheet.onclick = e => { if ((e.target as Element).closest('a')) setSheet(false); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) { setSheet(false); more.focus(); } });
+  document.addEventListener('click', e => { if (!sheet.hidden && !(e.target as Element).closest('#navSheet, #navMore')) setSheet(false); });
+  window.addEventListener('hashchange', () => setSheet(false));
 }
 
 // Avatar menu: every entry opens the Account window on the matching tab.
@@ -114,16 +136,16 @@ function initChatDock() {
 
 function renderTopbar() {
   $('#topbar').innerHTML = `
-    <a class="logo logo-mobile" href="#/">${icon('bolt')}</a>
+    <a class="logo logo-mobile" href="#/" aria-label="Vaultrush home"><img src="brand/mark.svg" alt="" width="30" height="30"></a><span class="pill-demo pill-mobile">PLAY MONEY</span>
     <div class="top-spacer"></div>
     <button class="btn btn-ghost free-btn" id="freeBtn">${icon('gift')}<span id="freeLabel">Free coins</span></button>
     <a class="balance" href="#/inventory" title="Balance and inventory">${coin()}<span id="bal">${fmt(state.balance)}</span><span class="inv-count" id="invCount">${icon('bag')}<b>${state.inv.length}</b></span></a>
     <button class="icon-btn" id="muteBtn" aria-label="Toggle sound">${icon(state.muted ? 'mute' : 'sound')}</button>
     <button class="icon-btn chat-toggle" id="chatBtn" aria-label="Toggle chat">${icon('chat')}</button>
     <div class="me-wrap">
-      <button class="me" id="meBtn" aria-haspopup="menu" aria-expanded="false" title="Account">${avatar(state.name, 32)}<span class="me-lvl" id="meLvl">${level()}</span></button>
-      <div class="me-menu" id="meMenu" role="menu" hidden>
-        ${ME_MENU.map(([tab, label, ic, cls]) => `<button role="menuitem" data-tab="${tab}" class="${cls || ''}">${icon(ic)}<span>${label}</span></button>`).join('')}<span id="meLogout"></span>
+      <button class="me" id="meBtn" aria-expanded="false" aria-controls="meMenu" aria-label="Account menu" title="Account">${avatar(state.name, 32)}<span class="me-lvl" id="meLvl">${level()}</span></button>
+      <div class="me-menu" id="meMenu" hidden>
+        ${ME_MENU.map(([tab, label, ic, cls]) => `<button data-tab="${tab}" class="${cls || ''}">${icon(ic)}<span>${label}</span></button>`).join('')}<span id="meLogout"></span>
       </div>
     </div>`;
   on('levelup', lvl => {
@@ -135,18 +157,28 @@ function renderTopbar() {
 
   const meBtn = $('#meBtn'), meMenu = $('#meMenu');
   const setMenu = open => {
-    if (open) $('#meLogout').innerHTML = (isSignedIn() || localSignedIn()) ? `<button role="menuitem" data-tab="logout" class="danger">${icon('logout')}<span>Log out</span></button>` : '';
+    if (open) $('#meLogout').innerHTML = (isSignedIn() || localSignedIn()) ? `<button data-tab="logout" class="danger">${icon('logout')}<span>Log out</span></button>` : '';
     meMenu.hidden = !open; meBtn.setAttribute('aria-expanded', String(open));
+    if (open) (meMenu.querySelector('button') as HTMLElement | null)?.focus();
   };
+  $('.me-wrap').addEventListener('focusout', (e: FocusEvent) => { if (!meMenu.hidden && !(e.relatedTarget && $('.me-wrap').contains(e.relatedTarget as Node))) setMenu(false); });
   meBtn.onclick = e => { e.stopPropagation(); sfx.click(); setMenu(meMenu.hidden); };
-  meMenu.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; setMenu(false); sfx.click(); if (b.dataset.tab === 'logout') void logout(); else openAccount(b.dataset.tab); };
+  meMenu.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; setMenu(false); meBtn.focus(); sfx.click(); if (b.dataset.tab === 'logout') void logout(); else openAccount(b.dataset.tab); };   // focus the menu button first, so closing the window returns focus there (the menu item is hidden by then)
   document.addEventListener('click', e => { if (!meMenu.hidden && !(e.target as Element).closest('.me-wrap')) setMenu(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !meMenu.hidden) { setMenu(false); meBtn.focus(); } });
   $('#muteBtn').onclick = () => { state.muted = !state.muted; save(); $('#muteBtn').innerHTML = icon(state.muted ? 'mute' : 'sound'); };
   $('#chatBtn').onclick = () => document.body.classList.toggle('chat-open');
-  $('#freeBtn').onclick = () => {
+  $('#freeBtn').onclick = async () => {
     const wait = state.lastClaim + FREE_COINS_EVERY_MS - Date.now();
     if (wait > 0) return toast(`Next free coins in ${Math.ceil(wait / 60000)} min`, 'error');
+    if (serverWallet()) {                      // the database decides whether it is time, and pays
+      try {
+        const r = await claimFaucet();
+        if (r.claimed) { sfx.win(); toast(`+${fmt(r.amount ?? FREE_COINS)} free coins claimed`, 'win'); }
+        else toast(`Next free coins in ${Math.max(1, Math.ceil((r.next_at - Date.now()) / 60000))} min`, 'error');
+      } catch (e) { toast(e instanceof Error ? e.message : 'Could not claim free coins', 'error'); }
+      return;
+    }
     state.lastClaim = Date.now();
     credit(FREE_COINS); logTx('Free coins', FREE_COINS); sfx.win();
     toast(`+${fmt(FREE_COINS)} free coins claimed`, 'win');
@@ -159,17 +191,7 @@ function renderTopbar() {
   };
   tickFree(); setInterval(tickFree, 1000);
 
-  let shown = state.balance;
-  on('state', s => {
-    const el = $('#bal'); if (!el) return;
-    const from = shown, to = s.balance, t0 = performance.now();
-    shown = to;
-    el.parentElement.classList.remove('bump-up', 'bump-down'); void el.offsetWidth;
-    el.parentElement.classList.add(to >= from ? 'bump-up' : 'bump-down');
-    const anim = t => { const k = Math.min(1, (t - t0) / 450); el.textContent = fmt(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(anim); };
-    requestAnimationFrame(anim);
-    $('#invCount b').textContent = s.inv.length;
-  });
+  initBarFx(document, visibleInventoryCount);      // the balance and inventory chip (green glow only for gains) and the level badge
 }
 
 const CASE_BY_NAME = new Map([...CASES, ...REWARD_CASES].map(c => [c.name, c]));
@@ -214,6 +236,8 @@ function route() {
     const m = hash.match(re);
     if (m) {
       $$('.nav-link').forEach(a => a.classList.toggle('active', a.dataset.nav === nav));
+      const game = GAME_OF_NAV[nav];
+      if (game && gameOff(game)) { view.innerHTML = pausedPanel(game); window.scrollTo(0, 0); return; }       // switched off in the admin site
       cleanup = fn(view, ...m.slice(1)) || null;
       window.scrollTo(0, 0);
       document.body.classList.remove('chat-open');
@@ -225,22 +249,40 @@ function route() {
 
 async function boot() {
   await initFair();
+  renderFooter();
   renderSidebar();
   renderTopbar();
   applyUi();
+  initErrorReports();                                                    // error reports to the System page (no account, no IP)
   initRg();
   void initAuth();
+  // maintenance, notice, paused games and the published cases: known before the first page is drawn (or drawn again when the cases arrive late)
+  let drawn = false;
+  const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings(), lg = syncLegal(), fl = syncFlags();
+  await Promise.race([Promise.all([initSite(), cat, rw, gs, lg, fl]), new Promise(r => setTimeout(r, 1500))]);
+  void lg.then(changed => { if (changed && drawn) route(); });
+  void fl.then(changed => { if (changed && drawn) route(); });
+  void gs.then(changed => { if (changed && drawn) route(); });
+  void cat.then(changed => { if (changed && drawn) route(); });
+  void rw.then(changed => { if (changed && drawn) route(); });                // the free-coins button rereads the amount every second by itself
+  on('auth', () => { route(); void syncFlags().then(changed => { if (changed) route(); }); });   // flags can differ per player
+  on('live', () => route());
+  on('wallet', () => route());               // the server wallet switched on or off: pages that show coins and items redraw                 // lobbies change from simulated to real the moment the server confirms live games
   initChatDock();
   startFeed();
   renderTicker();
   initChat($('#chat'));
   window.addEventListener('hashchange', route);
-  route();
+  route(); drawn = true;
+  void hideSplash();                                                      // the loading screen from index.html
+  wireTipsLink();
+  setTimeout(maybeShowTips, 1500);                                        // first visit: a short tour, unless another window is open
   const race = settlePastRace();
   if (race) setTimeout(() => toast(`You finished #${race.rank} in yesterday's race: +${fmt(race.prize)}`, 'win'), 800);
 }
 
 boot().catch(err => {
   console.error(err);
+  void hideSplash();
   document.getElementById('view').innerHTML = `<div class="panel empty"><h2>Couldn't start</h2><p>${esc(err.message)}</p><p class="muted">Open the site through <code>node server.js</code> (http://localhost:5173), not as a file.</p></div>`;
 });

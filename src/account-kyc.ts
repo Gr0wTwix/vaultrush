@@ -1,5 +1,5 @@
 // Account window > Verification: KYC tiers (sandbox), AML monitoring and the payout simulator.
-import { state, save } from './state.js';
+import { state, save, isServerWallet } from './state.js';
 import {
   SCENARIOS, TIER_MAX_BET, TIER_NAMES, declareSourceOfFunds, requestEmailCode, resolveReview, submitDob, submitDocument, verifyEmailCode, type ScenarioId,
 } from './kyc.js';
@@ -7,6 +7,8 @@ import { REPORTING_THRESHOLD, SOF_THRESHOLD, accountRisk, applyPayout, bonusCoin
 import type { PaneCtx } from './account-rg.js';
 import { $, $$, esc, fmt, icon, money, toast } from './ui.js';
 import { sfx } from './sfx.js';
+import { activeAccount } from './accounts.js';
+import { renderServerVerification } from './verification-server.js';
 
 const when = (t: number): string => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const step = (done: boolean, title: string, body: string): string =>
@@ -24,6 +26,7 @@ export function renderVerification(pane: HTMLElement, ctx: PaneCtx): void {
   pane.innerHTML = `
     <h2 class="ac-h">Verification</h2>
     <p class="ac-sub">Know-your-customer and anti-money-laundering controls, running in <b>sandbox mode</b>: it behaves like a real provider integration, but no documents are collected, nothing is sent anywhere, and no money moves.</p>
+    <div id="kServer"></div>
 
     <div class="ac-card kyc-tier"><div><span class="muted small">Your level</span><b class="kyc-tier-n">Level ${k.tier}</b><span>${TIER_NAMES[k.tier]}</span></div>
       <div class="kyc-lim"><span class="muted small">Highest single bet</span><b>${fmt(TIER_MAX_BET[k.tier])}</b></div>
@@ -31,7 +34,7 @@ export function renderVerification(pane: HTMLElement, ctx: PaneCtx): void {
 
     <div class="ac-card"><h3>Steps</h3>
       ${step(k.emailVerifiedAt > 0, 'Email', `<p class="ac-note">${k.emailVerifiedAt ? `Verified: ${esc(k.email)}` : 'We send a 6-digit code. In the sandbox it appears below instead of an inbox.'}</p>
-        ${k.emailVerifiedAt ? '' : `<div class="ac-inline"><input id="kEmail" type="email" placeholder="you@example.com" value="${esc(k.email)}"><button class="btn btn-ghost" id="kSend">Send code</button></div>
+        ${k.emailVerifiedAt ? '' : `<div class="ac-inline"><input id="kEmail" type="email" placeholder="you@example.com" value="${esc(k.email || activeAccount()?.email || '')}"><button class="btn btn-ghost" id="kSend">Send code</button></div>
         ${demoCode ? `<div class="kyc-inbox">Sandbox inbox: your code is <b>${demoCode}</b></div><div class="ac-inline"><input id="kCode" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button class="btn btn-primary" id="kVerify">Verify</button></div>` : ''}`}`)}
       ${step(!!k.dob, 'Date of birth', `<p class="ac-note">${k.dob ? `Accepted. Only adults (18+) can play.` : 'Players must be 18 or older.'}</p>
         ${k.dob ? '' : '<div class="ac-inline"><input id="kDob" type="date"><button class="btn btn-ghost" id="kDobSave">Save</button></div>'}`)}
@@ -47,7 +50,7 @@ export function renderVerification(pane: HTMLElement, ctx: PaneCtx): void {
 
     <div class="ac-card"><h3>Payout simulator</h3>
       <p class="ac-note">Try a cash-out request to see the AML rules decide. Coins leave your balance only if approved, and <b>no real money is involved</b>. Payouts of ${REPORTING_THRESHOLD}+ need Level 2; bonus coins (${fmt(bonusCoins(state))} so far) must be wagered once first.</p>
-      <div class="ac-inline"><input id="pAmt" type="number" min="1" step="1" placeholder="Amount in coins"><button class="btn btn-primary" id="pGo">Request payout</button></div><div id="pRes"></div>
+      <div class="ac-inline"><input id="pAmt" type="number" min="1" step="1" placeholder="Amount in coins"><button class="btn btn-ghost" id="pGo">Simulate payout</button></div><div id="pRes"></div>
     </div>
 
     <div class="ac-card"><h3>Monitoring</h3>
@@ -59,6 +62,7 @@ export function renderVerification(pane: HTMLElement, ctx: PaneCtx): void {
     ${k.log.length ? `<div class="ac-card"><h3>Verification log</h3><ul class="rg-log">${k.log.slice(0, 8).map(l => `<li><span class="muted">${when(l.at)}</span> ${esc(l.text)}</li>`).join('')}</ul></div>` : ''}`;
 
   const fail = (msg: string): void => { toast(msg, 'error'); };
+  if (isServerWallet()) void renderServerVerification($('#kServer', pane));        // the level the server uses, asked of staff (0026)
   $('#kSend', pane)?.addEventListener('click', () => {
     const r = requestEmailCode(k, ($('#kEmail', pane) as HTMLInputElement).value);
     if (!r.ok) return fail(r.error ?? 'Could not send');

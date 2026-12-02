@@ -21,3 +21,12 @@ source-art/
 .env.*
 !.env.example
 supabase/.temp/
+dist-admin/
+
+.cache/
+
+# n8n setup secrets (see n8n/.env.example)
+n8n/.env
+
+# Working notes kept only on this PC: history, status, deploy records, reviews, proposals
+notes/

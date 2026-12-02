@@ -1,12 +1,16 @@
-import { CASES, CASE, ITEM, RARITY, entryForTicket, ticketOf } from '../data.js';
-import { state, save, debit, credit, addItems, removeItems, round2, debitError } from '../state.js';
+import { caseRisk, CASES, CASE, ITEM, RARITY, entryForTicket, ticketOf, isHugeDrop } from '../data.js';
+import { state, save, debit, addItems, round2, debitError, handoff } from '../state.js';
 import { bet, annotate } from '../fair.js';
 import { pushDrop, pushBet } from '../feed.js';
-import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, SPEEDS, speedSeg } from '../ui.js';
+import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, openMs, preloadImages, bringIntoView, riskBadge } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { eyeBtn } from '../preview.js';
+import { serverWallet, openCases, releaseItems } from '../wallet.js';
 
-const PRICE_BANDS = [['all', 'All prices', 0, Infinity], ['low', 'Under 5', 0, 5], ['mid', '5 – 50', 5, 50], ['high', '50+', 50, Infinity]] as [string, string, number, number][];
+/** How many cases can be opened at once (the same choice as on the case page). */
+const COUNTS = [1, 2, 3, 4, 6];
+
+const PRICE_BANDS = [['all', 'All prices', 0, Infinity], ['low', 'Under 5', 0, 5], ['mid', '5 – 50', 5, 50], ['high', '50 – 250', 50, 250], ['vip', '250+', 250, Infinity]] as [string, string, number, number][];
 
 export function renderList(el) {
   let sort = 'price-asc', band = 'all', tag = 'all', q = '';
@@ -30,9 +34,32 @@ export function renderList(el) {
     $('#grid', el).innerHTML = list.map(c => `<a class="case-card" href="#/case/${c.id}" data-case="${c.id}" style="--hue:${c.hue}">
       ${eyeBtn(c.id)}<button class="fav ${state.favs.includes(c.id) ? 'on' : ''}" data-fav="${c.id}" aria-label="Favourite">${icon('star')}</button>
       ${c.tag !== 'official' ? `<span class="case-tag">${esc(c.tag)}</span>` : ''}
-      ${caseArt(c)}<b>${esc(c.name)}</b><span class="muted small">Top drop ${money(c.entries[0].item.value)}</span>${money(c.price, 'price')}</a>`).join('')
+      ${caseArt(c)}<b>${esc(c.name)}</b><span class="muted small">Top drop ${money(c.entries[0].item.value)}</span>${riskBadge(c)}${money(c.price, 'price')}
+      <button type="button" class="qo-btn" data-qo="${c.id}" aria-label="Quick open ${esc(c.name)}" aria-expanded="false">${icon('bolt')}</button>
+      <div class="qo-back" hidden><b>${esc(c.name)}</b><div class="seg qo-count" role="group" aria-label="How many">${COUNTS.map(n => `<button type="button" data-qn="${n}" class="${n === 1 ? 'active' : ''}">${n}</button>`).join('')}</div>
+        <button type="button" class="btn btn-primary btn-sm qo-open" data-needs-auth="bet">Open for ${money(c.price)}</button><button type="button" class="btn btn-ghost btn-sm qo-view">View case</button>
+        <button type="button" class="qo-close" aria-label="Close quick open">×</button></div></a>`).join('')
       || '<div class="muted">No cases match. <a href="#/cases" id="clr">Clear filters</a></div>';
     $$('[data-fav]', el).forEach(b => b.onclick = e => { e.preventDefault(); toggleFav(b.dataset.fav); draw(); });
+    // Quick open: the card turns over to show "how many" and an Open button; Open goes to the case page and opens there (same checks, same reels).
+    $$('.case-card', el).forEach(card => {
+      const back = $('.qo-back', card), btn = $('.qo-btn', card), c = CASE[card.dataset.case];
+      if (!back || !btn || !c) return;
+      let n = 1;
+      const show = (on: boolean): void => { back.hidden = !on; card.classList.toggle('flipped', on); btn.setAttribute('aria-expanded', String(on)); if (on) ($('.qo-open', back) as HTMLElement).focus(); else btn.focus(); };
+      const stop = (e: Event): void => { e.preventDefault(); e.stopPropagation(); };
+      btn.onclick = e => { stop(e); show(back.hidden); };
+      $('.qo-close', back).onclick = e => { stop(e); show(false); };
+      $$('[data-qn]', back).forEach(b => b.onclick = e => {
+        stop(e); n = +b.dataset.qn;
+        $$('[data-qn]', back).forEach(x => x.classList.toggle('active', x === b));
+        $('.qo-open', back).innerHTML = `Open ${n > 1 ? `${n}× ` : ''}for ${money(round2(c.price * n))}`;
+      });
+      $('.qo-open', back).onclick = e => { stop(e); handoff.quickOpen = { id: c.id, count: n }; location.hash = `#/case/${c.id}`; };
+      $('.qo-view', back).onclick = e => { stop(e); location.hash = `#/case/${c.id}`; };
+      back.onclick = e => stop(e);                                        // a click on the back side never follows the card's link
+      back.onkeydown = e => { if (e.key === 'Escape') { stop(e); show(false); } };
+    });
   };
   $('#q', el).oninput = e => { q = e.target.value.trim().toLowerCase(); draw(); };
   $('#band', el).onchange = e => { band = e.target.value; draw(); };
@@ -49,7 +76,7 @@ function toggleFav(id) {
 export function renderCase(el, id) {
   const c = CASE[id];
   if (!c || c.reward) { el.innerHTML = `<div class="panel empty"><h2>Case not found</h2><a class="btn btn-primary" href="#/cases">All cases</a></div>`; return; }
-  let count = 1, busy = false, alive = true;
+  let count = 1, busy = false, alive = true, held: string[] = [];       // items the server has given but whose reels are still turning
 
   el.innerHTML = `
     <a class="back" href="#/cases">← All cases</a>
@@ -57,17 +84,16 @@ export function renderCase(el, id) {
       <div class="case-hero-art">${caseArt(c, 'xl')}</div>
       <div class="case-hero-info">
         <div class="row"><h1>${esc(c.name)}</h1><button class="fav big ${state.favs.includes(c.id) ? 'on' : ''}" id="fav" aria-label="Favourite">${icon('star')}</button></div>
-        <div class="muted">${c.entries.length} items · top drop ${money(c.entries[0].item.value)}</div>
+        <div class="muted">${c.entries.length} items · top drop ${money(c.entries[0].item.value)}</div><div class="case-risk">${riskBadge(c)}<span class="muted small">${(caseRisk(c).back * 100).toFixed(1)}% chance to pull an item worth at least ${fmt(c.price)}</span></div>
         <div class="open-controls">
           <div class="seg" id="count">${[1, 2, 3, 4, 6].map(n => `<button class="${n === 1 ? 'active' : ''}" data-n="${n}">${n}</button>`).join('')}</div>
-          <button class="btn btn-primary btn-lg" id="openBtn"></button>
+          <button class="btn btn-primary btn-lg" id="openBtn" data-needs-auth="bet"></button>
           <button class="btn btn-ghost" id="demoBtn">Demo spin</button>
-          ${speedSeg(state.speed)}
+          <button class="btn btn-ghost fast-toggle ${state.ui.fastOpen ? 'on' : ''}" id="fastBtn" type="button" aria-pressed="${state.ui.fastOpen}" aria-label="Fast open" title="Fast open: a quicker spin (also for demo spins)">${icon('bolt')}</button>
         </div>
       </div>
     </section>
     <section class="reels" id="reels"></section>
-    <section class="result" id="result" hidden></section>
     <div class="panel"><div class="panel-head"><h2>Case contents</h2><span class="muted small">Each roll picks a ticket from 0 to 99,999</span></div>
       <div class="contents">${c.entries.map(e => itemCard(e.item, { extra: `<div class="chance">${(e.chance * 100).toFixed(e.chance < 0.01 ? 3 : 2)}%</div><div class="tickets">#${fmt(e.from).replace('.00', '')} – #${fmt(e.to).replace('.00', '')}</div>` })).join('')}</div>
     </div>`;
@@ -80,30 +106,37 @@ export function renderCase(el, id) {
     reels.innerHTML = Array.from({ length: count }, () => `<div class="reel-host reel ${count > 2 ? 'reel-y' : 'reel-x'} idle">${caseArt(c)}</div>`).join('');
   };
   drawIdle();
+  void preloadImages(c.entries.map(e => e.item));                       // the pictures are in the browser before the first spin
 
   $('#fav', el).onclick = () => { toggleFav(c.id); $('#fav', el).classList.toggle('on', state.favs.includes(c.id)); };
   $$('#count button', el).forEach(b => b.onclick = () => {
     if (busy) return;
     count = +b.dataset.n;
     $$('#count button', el).forEach(x => x.classList.toggle('active', x === b));
-    $('#result', el).hidden = true;
     drawIdle();
   });
-  $$('.speed-seg button', el).forEach(b => b.onclick = () => { state.speed = b.dataset.speed; save(); $$('.speed-seg button', el).forEach(x => x.classList.toggle('active', x === b)); });
 
   // 1–2 cases spin horizontally; 3+ spin as vertical columns side by side (like the reference sites).
   const spinAll = winners => {
     const axis = winners.length > 2 ? 'y' : 'x';
-    reels.innerHTML = winners.map(() => '<div class="reel-host"></div>').join('');
-    const dur = SPEEDS[state.speed] || SPEEDS.normal;
-    return Promise.all([...reels.children].map((host, i) => spinReel(host, c.entries, winners[i], { axis, duration: dur + i * 90, sound: i === 0, ...(axis === 'y' ? { total: 40, winIndex: 34 } : {}) })));
+    const dur = openMs();
+    bringIntoView(reels);                                               // on a phone the reels are below the Open button: show them
+    return preloadImages(c.entries.map(e => e.item)).then(() => {
+      reels.innerHTML = winners.map(() => '<div class="reel-host"></div>').join('');
+      return Promise.all([...reels.children].map((host, i) => spinReel(host, c.entries, winners[i], { axis, duration: dur + i * 90, sound: i === 0, ...(axis === 'y' ? { total: 40, winIndex: 34 } : {}) })));
+    });
   };
 
+  $('#fastBtn', el).onclick = () => {
+    state.ui.fastOpen = !state.ui.fastOpen; save();
+    const f = $('#fastBtn', el); f.classList.toggle('on', state.ui.fastOpen); f.setAttribute('aria-pressed', String(state.ui.fastOpen));
+    sfx.click();
+  };
   const setBusy = v => { busy = v; openBtn.disabled = v; $('#demoBtn', el).disabled = v; };
 
   $('#demoBtn', el).onclick = async () => {
     if (busy) return;
-    setBusy(true); $('#result', el).hidden = true;
+    setBusy(true);
     const winners = Array.from({ length: count }, () => entryForTicket(c, ticketOf(Math.random())).item);
     await spinAll(winners);
     if (alive) { toast('Demo spin: no coins used, nothing won'); setBusy(false); }
@@ -113,49 +146,48 @@ export function renderCase(el, id) {
     if (busy) return;
     const cost = round2(c.price * count);
     if (!debit(cost)) return toast(debitError(cost), 'error');
-    setBusy(true); sfx.click(); $('#result', el).hidden = true;
-    // One nonce per case opened (consecutive nonces, like the reference sites).
-    const rolls = [];
-    for (let i = 0; i < count; i++) {
-      const { floats, entry } = await bet('cases', 1, { case: c.id });
-      const ticket = ticketOf(floats[0]);
-      const item = entryForTicket(c, ticket).item;
-      annotate(entry, `${c.name}: ticket #${ticket} → ${item.weapon} | ${item.skin}`, `${ticket}:${item.id}`);
-      rolls.push({ ticket, item });
+    setBusy(true); sfx.click();
+    let rolls = [], added = [];
+    if (serverWallet()) {
+      // The database takes the price, draws the tickets from your secret seed and puts the items in your inventory before it answers.
+      try {
+        const r = await openCases(c.id, count);
+        rolls = r.opened.map(o => ({ ticket: o.ticket, item: ITEM[o.item] }));
+        added = r.opened.map(o => ({ uid: o.uid, id: o.item, at: Date.now() }));
+        held = added.map(a => a.uid);
+      } catch (e) { setBusy(false); return toast(e instanceof Error ? e.message : 'Could not open the case', 'error'); }
+    } else {
+      // One nonce per case opened (consecutive nonces, like the reference sites).
+      for (let i = 0; i < count; i++) {
+        const { floats, entry } = await bet('cases', 1, { case: c.id });
+        const ticket = ticketOf(floats[0]);
+        const item = entryForTicket(c, ticket).item;
+        annotate(entry, `${c.name}: ticket #${ticket} → ${item.weapon} | ${item.skin}`, `${ticket}:${item.id}`);
+        rolls.push({ ticket, item });
+      }
+      // Items are granted right away, so leaving mid-spin never loses them.
+      added = addItems(rolls.map(r => r.item));
     }
     const winners = rolls.map(r => r.item);
-    // Items are granted right away, so leaving mid-spin never loses them.
-    const added = addItems(winners);
     const total = round2(winners.reduce((s, w) => s + w.value, 0));
     pushBet({ user: state.name, game: 'Cases', amount: cost, multi: round2(total / cost), payout: total, mine: true });
     await spinAll(winners);
+    releaseItems(held); held = [];                                      // the reels have stopped: now the top bar counts them
     winners.forEach(w => pushDrop({ user: state.name, item: w, source: c.name }));
     if (!alive) return;
     setBusy(false);
 
     const best = winners.reduce((a, b) => (b.value > a.value ? b : a));
-    if (['legendary', 'mythic'].includes(best.rarity)) { sfx.big(); confetti(RARITY[best.rarity].color); }
+    if (isHugeDrop(best.rarity) || best.value >= cost * 5) { sfx.big(); confetti(RARITY[best.rarity].color); }
     else if (total >= cost) sfx.win(); else sfx.lose();
-
-    const res = $('#result', el);
-    res.hidden = false;
-    const draw = () => {
-      const still = added.filter(a => state.inv.some(i => i.uid === a.uid));
-      res.innerHTML = `
-        <div class="result-head"><div><h2>You unboxed ${money(total)}</h2><span class="muted">Cost ${money(cost)} · ${total >= cost ? '<span class="pos">profit</span>' : '<span class="neg">loss</span>'} ${money(round2(total - cost))}</span></div>
-          <div class="row">${still.length ? `<button class="btn btn-ghost" id="sellAll">Sell all for ${money(round2(still.reduce((s, a) => s + ITEM[a.id].value, 0)))}</button>` : ''}<button class="btn btn-primary" id="again">Open again</button></div></div>
-        <div class="contents">${added.map((a, i) => {
-          const kept = still.includes(a);
-          return itemCard(ITEM[a.id], { cls: kept ? '' : 'sold', extra: `<div class="chance">#${rolls[i].ticket}</div>${kept ? `<button class="btn btn-sm sell" data-uid="${a.uid}">Sell</button>` : '<div class="muted small">Sold</div>'}` });
-        }).join('')}</div>`;
-      $$('.sell', res).forEach(b => b.onclick = () => { const a = added.find(x => x.uid === b.dataset.uid); removeItems([a.uid]); credit(ITEM[a.id].value); sfx.click(); draw(); });
-      const sa = $('#sellAll', res);
-      if (sa) sa.onclick = () => { removeItems(still.map(a => a.uid)); credit(round2(still.reduce((s, a) => s + ITEM[a.id].value, 0))); sfx.win(); draw(); };
-      $('#again', res).onclick = () => openBtn.click();
-    };
-    draw();
-    res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  return () => { alive = false; };
+  // Quick open from the case list: pick the count and open straight away (the Open button runs every usual check).
+  if (handoff.quickOpen?.id === c.id) {
+    const qo = handoff.quickOpen; delete handoff.quickOpen;
+    const b = $(`#count button[data-n="${qo.count}"]`, el) as HTMLButtonElement | null;
+    b?.click();
+    setTimeout(() => { if (alive) openBtn.click(); }, 50);
+  }
+  return () => { alive = false; releaseItems(held); };               // leaving mid-spin: the items are in the inventory, show them
 }
