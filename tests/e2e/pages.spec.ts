@@ -28,7 +28,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         const errors: string[] = [];
         page.on('pageerror', e => errors.push(e.message));
         page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-        await page.goto(`/#${path}`);
+        await page.goto(path);                                                // a real address, opened directly (as from a bookmark or search result)
         await page.locator('#view > *').first().waitFor();
         await page.waitForTimeout(700);                                       // let the page settle (reels, tickers, pictures)
         expect(await overflowing(page)).toEqual([]);
@@ -37,3 +37,34 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     }
   });
 }
+
+test.describe('page addresses', () => {
+  test('an old #/ link opens the page it meant, at its real address', async ({ page }) => {
+    await page.goto('/#/crash');
+    await expect(page).toHaveURL(/\/crash$/);
+    await expect(page.locator('h1')).toHaveText(/Crash/);
+    await expect(page).toHaveTitle('Crash · Vaultrush');
+  });
+
+  test('links move inside the page (no reload), and Back and Forward work', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('#view > *').first().waitFor();
+    await page.evaluate(() => { (window as any).__samePage = true; });     // gone if the page reloads
+    await page.locator('.nav-link[data-nav="cases"]').first().click();
+    await expect(page).toHaveURL(/\/cases$/);
+    await page.locator('.case-card').first().click();
+    await expect(page).toHaveURL(/\/case\/[\w-]+$/);
+    expect(await page.evaluate(() => (window as any).__samePage)).toBe(true);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/cases$/);
+    await expect(page.locator('#grid .case-card').first()).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/case\/[\w-]+$/);
+    expect(await page.evaluate(() => (window as any).__samePage)).toBe(true);
+  });
+
+  test('an unknown address shows "Page not found"', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(page.locator('#view h2')).toHaveText('Page not found');
+  });
+});

@@ -52,7 +52,7 @@ export async function checkTerms(): Promise<void> {
   asking = true;
   const m = modal(`<h2>We updated our Terms of Service</h2>
     <p>The terms changed to version <b>${esc(t.current)}</b>${t.mine ? ` (you accepted version ${esc(t.mine)})` : ''}. Please read them, then accept to keep playing. Until you do, new bets are paused; you can still look around, cash out and leave games.</p>
-    <p><a href="#/terms" target="_blank" rel="noopener">Read the Terms of Service</a> · <a href="#/privacy" target="_blank" rel="noopener">Privacy Policy</a> (open in a new tab)</p>
+    <p><a href="/terms" target="_blank" rel="noopener">Read the Terms of Service</a> · <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> (open in a new tab)</p>
     <div class="row gap"><button class="btn btn-primary" id="tcAccept" type="button">I have read and accept them</button><button class="btn btn-ghost" id="tcOut" type="button">Sign out</button></div>`,
     { label: 'Updated Terms of Service', onClose: () => { asking = false; } });
   const box = m.el as HTMLElement;

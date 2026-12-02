@@ -50,7 +50,7 @@ describe('the published catalogue', () => {
     expect(s.ev).toBeCloseTo(i1.value * 0.9 + i2.value * 0.1, 3);
     expect(s.hue).toBeTypeOf('number');                                       // kept from the bundled case when the database has none
     const n = CASE['brand-new']!;
-    expect(n).toMatchObject({ hue: 40, tag: 'new', img: 'assets/cases/neon.webp' });   // a new case can borrow another case's picture
+    expect(n).toMatchObject({ hue: 40, tag: 'new', img: '/assets/cases/neon.webp' });   // a new case can borrow another case's picture
     expect(CASE['neon']).toBeDefined();                                       // switched-off cases stay known for old records
   });
   it('asking again with the same versions changes nothing', async () => {

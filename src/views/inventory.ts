@@ -23,7 +23,7 @@ export function render(el) {
       </div>
       <div class="panel">
         <div class="panel-head"><h2>${state.inv.length} items</h2><div class="row">${state.inv.length ? `<button class="btn btn-primary" id="sellAll" data-needs-auth="inventory">Sell all for ${money(total)}</button>` : ''}</div></div>
-        <div class="contents">${state.inv.map(e => itemCard(itemOf(e.id), { extra: `<button class="btn btn-sm sell" data-needs-auth="inventory" data-u="${e.uid}">Sell</button>` })).join('') || '<div class="muted">Nothing here yet. <a href="#/cases">Open a case</a>.</div>'}</div>
+        <div class="contents">${state.inv.map(e => itemCard(itemOf(e.id), { extra: `<button class="btn btn-sm sell" data-needs-auth="inventory" data-u="${e.uid}">Sell</button>` })).join('') || '<div class="muted">Nothing here yet. <a href="/cases">Open a case</a>.</div>'}</div>
       </div>
       ${serverWallet() ? '' : `<div class="panel danger-zone"><div><b>Reset demo account</b><div class="muted small">Sets your balance back to ${fmt(START_BALANCE)} and clears your inventory.</div></div><button class="btn btn-ghost" id="reset">Reset</button></div>`}`;
     $$('.sell', el).forEach(b => b.onclick = async () => {

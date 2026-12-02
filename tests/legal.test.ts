@@ -14,15 +14,16 @@ const hasRoute = (hash: string): boolean => routes.some(r => r.test(hash));
 describe('routes', () => {
   it('finds the app routes (sanity check for the tests below)', () => {
     expect(routes.length).toBeGreaterThan(15);
-    expect(hasRoute('#/terms')).toBe(true);
-    expect(hasRoute('#/definitely-not-a-page')).toBe(false);
+    expect(hasRoute('/terms')).toBe(true);
+    expect(hasRoute('/definitely-not-a-page')).toBe(false);
+    expect(hasRoute('/')).toBe(true);
   });
 });
 
 describe('legal pages', () => {
   it('has the pages a comparable site publishes, each reachable by its own route', () => {
     expect([...LEGAL_ORDER].sort()).toEqual(['about', 'aml', 'contact', 'cookies', 'disclaimer', 'ethics', 'privacy', 'refunds', 'rules', 'terms']);
-    for (const k of LEGAL_ORDER) expect(hasRoute(`#/${k}`), k).toBe(true);
+    for (const k of LEGAL_ORDER) expect(hasRoute(`/${k}`), k).toBe(true);
   });
 
   it.each([...LEGAL_ORDER])('renders %s with a title, numbered or named sections and the side index', (k) => {
@@ -31,7 +32,7 @@ describe('legal pages', () => {
     expect(el.querySelector('h1')!.textContent).toBe(DOCS[k]!.title);
     expect(el.querySelectorAll('.legal h2').length).toBeGreaterThanOrEqual(3);
     expect(el.querySelectorAll('.legal-nav a').length).toBeGreaterThanOrEqual(LEGAL_ORDER.length);
-    expect(el.querySelector('.legal-nav a[aria-current="page"]')!.getAttribute('href')).toBe(`#/${k}`);
+    expect(el.querySelector('.legal-nav a[aria-current="page"]')!.getAttribute('href')).toBe(`/${k}`);
     expect(el.textContent).toContain('not legal advice');
   });
 
@@ -91,17 +92,17 @@ describe('footer', () => {
     expect(t).toMatch(/18\+/);
     expect(t).toMatch(/Have a gaming problem\?/);
     expect(t).toMatch(/cannot be bought, sold or withdrawn/);
-    expect(box().querySelector('.ft-note a')!.getAttribute('href')).toBe('#/responsible');
+    expect(box().querySelector('.ft-note a')!.getAttribute('href')).toBe('/responsible');
   });
 
   it('every internal link points at a real route and external links open safely', () => {
-    for (const col of FOOTER_COLUMNS) for (const [href] of col.links) if (href.startsWith('#')) expect(hasRoute(href), href).toBe(true);
+    for (const col of FOOTER_COLUMNS) for (const [href] of col.links) if (href.startsWith('/')) expect(hasRoute(href), href).toBe(true);
     for (const a of box().querySelectorAll<HTMLAnchorElement>('a[href^="http"]')) {
       expect(a.getAttribute('rel')).toContain('noopener');
       expect(a.getAttribute('target')).toBe('_blank');
     }
     const hrefs = [...box().querySelectorAll('a')].map(a => a.getAttribute('href'));
-    for (const k of LEGAL_ORDER) expect(hrefs, k).toContain(`#/${k}`);
+    for (const k of LEGAL_ORDER) expect(hrefs, k).toContain(`/${k}`);
   });
 
   it('every page of the games column exists', () => {

@@ -104,13 +104,13 @@ describe('quick open on the case list (idea from CSGOBig)', () => {
     expect(back.querySelector('.qo-open')!.textContent).toMatch(/Open 3× for/);
     (back.querySelector('.qo-open') as HTMLButtonElement).click();
     expect(handoff.quickOpen).toEqual({ id: 'starter', count: 3 });
-    expect(location.hash).toBe('#/case/starter');
+    expect(location.pathname).toBe('/case/starter');
     el.innerHTML = '';
     const stop = renderCase(el, 'starter');
     expect(el.querySelector('#count button.active')!.textContent).toBe('3');
     expect(handoff.quickOpen).toBeUndefined();
     if (typeof stop === 'function') stop();                                 // leave before the automatic Open fires
-    location.hash = '';
+    history.replaceState(null, '', '/');
   });
   it('closes again with its close button without following the card link', async () => {
     const { renderList } = await import('../src/views/cases.js');
@@ -119,9 +119,9 @@ describe('quick open on the case list (idea from CSGOBig)', () => {
     renderList(el);
     const card = el.querySelector('.case-card') as HTMLElement, back = card.querySelector('.qo-back') as HTMLElement;
     (card.querySelector('.qo-btn') as HTMLButtonElement).click();
-    const before = location.hash;
+    const before = location.pathname;
     (back.querySelector('.qo-close') as HTMLButtonElement).click();
-    expect(back.hidden).toBe(true); expect(location.hash).toBe(before);
+    expect(back.hidden).toBe(true); expect(location.pathname).toBe(before);
   });
 });
 

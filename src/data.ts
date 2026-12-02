@@ -55,7 +55,7 @@ export const itemName = (i: Item): string => `${i.st ? 'StatTrak™ ' : ''}${i.w
 // The cases, with their drop tables, prices and expected values, are generated (see the top of this file). A price keeps the 90% return: price = expected value / 0.9.
 const build = (c: any): Case => ({
   id: c.id, name: c.name, hue: c.hue, tag: c.tag, reward: c.reward || undefined,
-  img: `assets/cases/${c.id}.webp`,                               // every case has its own picture: public/assets/cases/<id>.webp
+  img: `/assets/cases/${c.id}.webp`,                               // every case has its own picture: public/assets/cases/<id>.webp
   entries: c.entries.map((e: any): CaseEntry => ({ item: ITEM[e.id] as Item, weight: e.chance, chance: e.chance, from: e.from, to: e.to })),
   ev: c.ev, price: c.price,
 });
@@ -79,7 +79,7 @@ export function applyCatalogue(list: PublishedCase[]): boolean {
     const entries = p.entries.map(([id, from, to]): CaseEntry => { const chance = (to - from + 1) / 100000; return { item: ITEM[id] as Item, weight: chance, chance, from, to }; });
     built.push({
       id: p.id, name: p.name, hue: p.hue ?? old?.hue ?? 200, tag: p.tag ?? old?.tag, reward: p.reward || undefined,
-      img: `assets/cases/${p.art || p.id}.webp`, entries, price: Number(p.price),
+      img: `/assets/cases/${p.art || p.id}.webp`, entries, price: Number(p.price),
       ev: Math.round(entries.reduce((s, e) => s + e.item.value * e.chance, 0) * 10000) / 10000,
     });
   }

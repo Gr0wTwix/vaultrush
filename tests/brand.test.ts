@@ -13,8 +13,8 @@ const run = (host?: string): string => (siteOrigin(host).transformIndexHtml as (
 describe('files the page points to', () => {
   it('exist in public/', () => {
     const refs = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)" href="([^"]+)"/g)].map(m => m[1]!);
-    expect(refs).toEqual(['favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'site.webmanifest']);
-    for (const f of [...refs, 'brand/logo-dark.svg', 'brand/wordmark-dark.svg', 'brand/mark.svg', 'brand/social-card.jpg', 'icon-192.png', 'icon-512.png']) expect(existsSync(resolve(root, 'public', f)), f).toBe(true);
+    expect(refs).toEqual(['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png', '/site.webmanifest']);   // from the site root: pages have real addresses
+    for (const f of [...refs.map(r => r.slice(1)), 'brand/logo-dark.svg', 'brand/wordmark-dark.svg', 'brand/mark.svg', 'brand/social-card.jpg', 'icon-192.png', 'icon-512.png']) expect(existsSync(resolve(root, 'public', f)), f).toBe(true);
   });
   it('the logos are plain shapes: no script, no event handler, no outside link', () => {
     for (const f of ['public/favicon.svg', 'public/brand/logo-dark.svg', 'public/brand/wordmark-dark.svg', 'public/brand/mark.svg']) {
@@ -57,13 +57,13 @@ describe('link previews', () => {
 describe('logo and menu icons in the page', () => {
   const app = read('src/app.ts');
   it('the sidebar and phone header show the new logo inside a named home link', () => {
-    expect(app).toMatch(/<a class="logo" href="#\/" aria-label="Vaultrush home"><img class="logo-img" src="brand\/logo-dark.svg" alt=""/);
-    expect(app).toMatch(/<a class="logo logo-mobile" href="#\/" aria-label="Vaultrush home"><img src="brand\/mark.svg" alt=""/);
-    expect(read('src/auth.ts')).toMatch(/<div class="au-brand"><img src="brand\/logo-dark.svg" alt="Vaultrush"/);
-    expect(read('src/site.ts')).toMatch(/class="site-block-logo" src="brand\/logo-dark.svg" alt="Vaultrush"/);
+    expect(app).toMatch(/<a class="logo" href="\/" aria-label="Vaultrush home"><img class="logo-img" src="\/brand\/logo-dark.svg" alt=""/);
+    expect(app).toMatch(/<a class="logo logo-mobile" href="\/" aria-label="Vaultrush home"><img src="\/brand\/mark.svg" alt=""/);
+    expect(read('src/auth.ts')).toMatch(/<div class="au-brand"><img src="\/brand\/logo-dark.svg" alt="Vaultrush"/);
+    expect(read('src/site.ts')).toMatch(/class="site-block-logo" src="\/brand\/logo-dark.svg" alt="Vaultrush"/);
   });
   it('every menu entry has its own icon, and coin and trophy keep their other meaning', () => {
-    const nav = [...app.matchAll(/\['#\/[^']*', '(\w+)', '[^']+'\]/g)].map(m => m[1]!);
+    const nav = [...app.matchAll(/\['\/[^']*', '(\w+)', '[^']+'\]/g)].map(m => m[1]!);
     expect(nav).toEqual(['home', 'cases', 'battles', 'upgrade', 'crash', 'double', 'plinko', 'mines', 'coinflip', 'gift', 'race', 'fair']);
     const block = read('src/ui.ts').split('export const ICONS = {')[1]!.split('\n};')[0]!;
     const icons = Object.fromEntries([...block.matchAll(/^ {2}(\w+): '(.*)',\r?$/gm)].map(m => [m[1]!, m[2]!])) as Record<string, string>;
@@ -73,7 +73,7 @@ describe('logo and menu icons in the page', () => {
   });
   it('the loading screen shows the V mark once, in the dial, and the wordmark without its own V', () => {
     expect(html).toContain('M2 9 20 14 28 28 23 26 32 39 42 24 37 27 46 12 63 6 33 58 30 58Z');
-    expect(html).toMatch(/<img class="splash-word" src="brand\/wordmark-dark.svg"/);
+    expect(html).toMatch(/<img class="splash-word" src="\/brand\/wordmark-dark.svg"/);
     expect(read('public/brand/wordmark-dark.svg')).not.toContain('M2 9 20 14');
   });
 });

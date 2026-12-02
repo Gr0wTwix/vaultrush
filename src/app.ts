@@ -10,7 +10,8 @@ import './css/compliance.css';
 import { state, save, on, credit, logTx, FREE_COINS, FREE_COINS_EVERY_MS } from './state.js';
 import { initFair } from './fair.js';
 import { startFeed, drops } from './feed.js';
-import { RARITY, CASES, REWARD_CASES } from './data.js';
+import { RARITY, CASES, REWARD_CASES, CASE } from './data.js';
+import { setNavigator, currentPath, legacyHashPath, go } from './nav.js';
 import { $, $$, esc, fmt, coin, icon, avatar, toast, h, itemArt, caseArt } from './ui.js';
 import { sfx } from './sfx.js';
 import { openAccount, applyUi } from './account.js';
@@ -36,38 +37,38 @@ import { level } from './state.js';
 const MAIN_NAV = ['home', 'cases', 'battles', 'crash'];
 const NAV = [
   [null, 'Play'],
-  ['#/', 'home', 'Home'], ['#/cases', 'cases', 'Cases'], ['#/battles', 'battles', 'Battles'], ['#/upgrade', 'upgrade', 'Upgrade'],
+  ['/', 'home', 'Home'], ['/cases', 'cases', 'Cases'], ['/battles', 'battles', 'Battles'], ['/upgrade', 'upgrade', 'Upgrade'],
   [null, 'Originals'],
-  ['#/crash', 'crash', 'Crash'], ['#/double', 'double', 'Double'], ['#/plinko', 'plinko', 'Plinko'],
-  ['#/mines', 'mines', 'Mines'], ['#/coinflip', 'coinflip', 'Coinflip'],
+  ['/crash', 'crash', 'Crash'], ['/double', 'double', 'Double'], ['/plinko', 'plinko', 'Plinko'],
+  ['/mines', 'mines', 'Mines'], ['/coinflip', 'coinflip', 'Coinflip'],
   [null, 'Rewards'],
-  ['#/rewards', 'gift', 'Rewards'], ['#/leaderboard', 'race', 'Race'], ['#/fair', 'fair', 'Fairness'],
+  ['/rewards', 'gift', 'Rewards'], ['/leaderboard', 'race', 'Race'], ['/fair', 'fair', 'Fairness'],
 ];
 
 type Render = (el: HTMLElement, ...args: string[]) => (() => void) | void;
 type Route = [RegExp, () => Promise<Render>, string];
 /** Each page's code is its own file, fetched the first time the page is opened (Vite splits on these imports). */
 const ROUTES: Route[] = [
-  [/^#\/double$/, () => import('./views/double.js').then(m => m.render), 'double'],
-  [/^#\/plinko$/, () => import('./views/plinko.js').then(m => m.render), 'plinko'],
-  [/^#\/coinflip$/, () => import('./views/coinflip.js').then(m => m.render), 'coinflip'],
-  [/^#\/rewards$/, () => import('./views/rewards.js').then(m => m.render), 'gift'],
-  [/^#\/leaderboard$/, () => import('./views/leaderboard.js').then(m => m.render), 'race'],
-  [/^#\/profile$/, () => import('./views/profile.js').then(m => m.render), 'profile'],
-  [/^#?\/?$/, async () => home.render, 'home'],
-  [/^#\/cases$/, () => import('./views/cases.js').then(m => m.renderList), 'cases'],
-  [/^#\/case\/([\w-]+)$/, () => import('./views/cases.js').then(m => m.renderCase), 'cases'],
-  [/^#\/battles$/, () => import('./views/battles.js').then(m => m.renderList), 'battles'],
-  [/^#\/battles\/create$/, () => import('./views/battles.js').then(m => m.renderCreate), 'battles'],
-  [/^#\/battle\/([\w-]+)$/, () => import('./views/battles.js').then(m => m.renderBattle), 'battles'],
-  [/^#\/crash$/, () => import('./views/crash.js').then(m => m.render), 'crash'],
-  [/^#\/upgrade$/, () => import('./views/upgrade.js').then(m => m.render), 'upgrade'],
-  [/^#\/mines$/, () => import('./views/mines.js').then(m => m.render), 'mines'],
-  [/^#\/fair$/, () => import('./views/fair.js').then(m => m.render), 'fair'],
-  [/^#\/responsible$/, () => import('./views/responsible.js').then(m => m.render), 'fair'],
-  [/^#\/(terms|privacy|cookies|refunds|aml|rules|ethics|disclaimer|about|contact)$/, () => import('./views/legal.js').then(m => m.renderDoc), 'fair'],
-  [/^#\/rng$/, () => import('./views/rng.js').then(m => m.render), 'fair'],
-  [/^#\/inventory$/, () => import('./views/inventory.js').then(m => m.render), 'inventory'],
+  [/^\/double$/, () => import('./views/double.js').then(m => m.render), 'double'],
+  [/^\/plinko$/, () => import('./views/plinko.js').then(m => m.render), 'plinko'],
+  [/^\/coinflip$/, () => import('./views/coinflip.js').then(m => m.render), 'coinflip'],
+  [/^\/rewards$/, () => import('./views/rewards.js').then(m => m.render), 'gift'],
+  [/^\/leaderboard$/, () => import('./views/leaderboard.js').then(m => m.render), 'race'],
+  [/^\/profile$/, () => import('./views/profile.js').then(m => m.render), 'profile'],
+  [/^\/$/, async () => home.render, 'home'],
+  [/^\/cases$/, () => import('./views/cases.js').then(m => m.renderList), 'cases'],
+  [/^\/case\/([\w-]+)$/, () => import('./views/cases.js').then(m => m.renderCase), 'cases'],
+  [/^\/battles$/, () => import('./views/battles.js').then(m => m.renderList), 'battles'],
+  [/^\/battles\/create$/, () => import('./views/battles.js').then(m => m.renderCreate), 'battles'],
+  [/^\/battle\/([\w-]+)$/, () => import('./views/battles.js').then(m => m.renderBattle), 'battles'],
+  [/^\/crash$/, () => import('./views/crash.js').then(m => m.render), 'crash'],
+  [/^\/upgrade$/, () => import('./views/upgrade.js').then(m => m.render), 'upgrade'],
+  [/^\/mines$/, () => import('./views/mines.js').then(m => m.render), 'mines'],
+  [/^\/fair$/, () => import('./views/fair.js').then(m => m.render), 'fair'],
+  [/^\/responsible$/, () => import('./views/responsible.js').then(m => m.render), 'fair'],
+  [/^\/(terms|privacy|cookies|refunds|aml|rules|ethics|disclaimer|about|contact)$/, () => import('./views/legal.js').then(m => m.renderDoc), 'fair'],
+  [/^\/rng$/, () => import('./views/rng.js').then(m => m.render), 'fair'],
+  [/^\/inventory$/, () => import('./views/inventory.js').then(m => m.render), 'inventory'],
 ];
 
 /** After a new deploy, an open tab may still ask for page files that no longer exist: reload once to get the new ones (not in a loop). */
@@ -80,7 +81,7 @@ function reloadForNewVersion(): boolean {
 
 function renderSidebar() {
   $('#sidebar').innerHTML = `
-    <a class="logo" href="#/" aria-label="Vaultrush home"><img class="logo-img" src="brand/logo-dark.svg" alt="" width="170" height="32"></a>
+    <a class="logo" href="/" aria-label="Vaultrush home"><img class="logo-img" src="/brand/logo-dark.svg" alt="" width="170" height="32"></a>
     <div class="nav">${NAV.map(([href, ic, label]) => (href === null ? `<div class="nav-group">${ic}</div>` : `<a class="nav-link" href="${href}" data-nav="${ic}"${MAIN_NAV.includes(ic) ? ' data-main' : ''}>${icon(ic)}<span>${label}</span></a>`)).join('')}
       <button type="button" class="nav-link nav-more" id="navMore" aria-expanded="false" aria-controls="navSheet">${icon('menu')}<span>More</span></button></div>
     <div class="nav-sheet" id="navSheet" hidden>${NAV.map(([href, ic, label]) => (href === null ? `<div class="nav-group">${ic}</div>` : `<a class="nav-link" href="${href}" data-nav="${ic}">${icon(ic)}<span>${label}</span></a>`)).join('')}</div>
@@ -92,7 +93,7 @@ function renderSidebar() {
   sheet.onclick = e => { if ((e.target as Element).closest('a')) setSheet(false); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) { setSheet(false); more.focus(); } });
   document.addEventListener('click', e => { if (!sheet.hidden && !(e.target as Element).closest('#navSheet, #navMore')) setSheet(false); });
-  window.addEventListener('hashchange', () => setSheet(false));
+  window.addEventListener('vr-route', () => setSheet(false));
 }
 
 // Avatar menu: every entry opens the Account window on the matching tab.
@@ -134,10 +135,10 @@ function initChatDock() {
 
 function renderTopbar() {
   $('#topbar').innerHTML = `
-    <a class="logo logo-mobile" href="#/" aria-label="Vaultrush home"><img src="brand/mark.svg" alt="" width="30" height="30"></a><span class="pill-demo pill-mobile">PLAY MONEY</span>
+    <a class="logo logo-mobile" href="/" aria-label="Vaultrush home"><img src="/brand/mark.svg" alt="" width="30" height="30"></a><span class="pill-demo pill-mobile">PLAY MONEY</span>
     <div class="top-spacer"></div>
     <button class="btn btn-ghost free-btn" id="freeBtn">${icon('gift')}<span id="freeLabel">Free coins</span></button>
-    <a class="balance" href="#/inventory" title="Balance and inventory">${coin()}<span id="bal">${fmt(state.balance)}</span><span class="inv-count" id="invCount">${icon('bag')}<b>${state.inv.length}</b></span></a>
+    <a class="balance" href="/inventory" title="Balance and inventory">${coin()}<span id="bal">${fmt(state.balance)}</span><span class="inv-count" id="invCount">${icon('bag')}<b>${state.inv.length}</b></span></a>
     <button class="icon-btn" id="muteBtn" aria-label="Toggle sound">${icon(state.muted ? 'mute' : 'sound')}</button>
     <button class="icon-btn chat-toggle" id="chatBtn" aria-label="Toggle chat">${icon('chat')}</button>
     <div class="me-wrap">
@@ -195,7 +196,7 @@ function renderTopbar() {
 const CASE_BY_NAME = new Map([...CASES, ...REWARD_CASES].map(c => [c.name, c]));
 const REWARD_NAMES = new Set(REWARD_CASES.map(c => c.name));
 /** Where clicking a drop should go: the case it came from, or the mode that produced it. */
-const dropHref = src => CASE_BY_NAME.has(src) ? (REWARD_NAMES.has(src) ? '#/rewards' : `#/case/${CASE_BY_NAME.get(src).id}`) : src === 'Battle' ? '#/battles' : src === 'Upgrade' ? '#/upgrade' : '';
+const dropHref = src => CASE_BY_NAME.has(src) ? (REWARD_NAMES.has(src) ? '/rewards' : `/case/${CASE_BY_NAME.get(src).id}`) : src === 'Battle' ? '/battles' : src === 'Upgrade' ? '/upgrade' : '';
 
 /** A live drop: the item up front; on hover it flips to the case it came from, and the whole chip links to that case. */
 function dropChip(d) {
@@ -229,9 +230,26 @@ function renderTicker() {
 
 let cleanup = null;
 let routeSeq = 0;
+/** The browser tab title of each page (search results and shared links show it too). */
+const SITE_TITLE = 'Vaultrush — Play-money skin games';
+const PAGE_TITLES: Record<string, string> = {
+  cases: 'Cases', battles: 'Case battles', battle: 'Case battle', upgrade: 'Upgrade', crash: 'Crash', double: 'Double', plinko: 'Plinko', mines: 'Mines',
+  coinflip: 'Coinflip', rewards: 'Rewards', leaderboard: 'Daily race', fair: 'Provably fair', rng: 'RNG lab', responsible: 'Responsible play',
+  inventory: 'Inventory', terms: 'Terms of Service', privacy: 'Privacy Policy', cookies: 'Cookie policy', refunds: 'Refund policy', aml: 'AML policy',
+  rules: 'House rules', ethics: 'Ethics', disclaimer: 'Disclaimer', about: 'About us', contact: 'Contact us',
+};
+function titleFor(path: string): string {
+  const [first = '', second] = path.split('/').filter(Boolean);
+  if (!first) return SITE_TITLE;
+  if (first === 'case' && second && CASE[second]) return `${CASE[second].name} · Vaultrush`;
+  if (first === 'battles' && second === 'create') return 'Create a battle · Vaultrush';
+  return PAGE_TITLES[first] ? `${PAGE_TITLES[first]} · Vaultrush` : SITE_TITLE;
+}
+
 async function route() {
   const seq = ++routeSeq;                                              // a newer navigation wins: a page that loads late is not drawn over it
-  const hash = location.hash || '#/';
+  const hash = currentPath();                                           // the page path, e.g. /case/starter (no longer #/case/starter)
+  window.dispatchEvent(new Event('vr-route'));
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   const view = $('#view');
   view.innerHTML = '';
@@ -253,16 +271,38 @@ async function route() {
       }
       if (seq !== routeSeq) return;
       try { sessionStorage.removeItem(RELOADED); } catch { /* storage blocked: nothing to clear */ }
+      document.title = titleFor(hash);
       cleanup = render(view, ...m.slice(1)) || null;
       window.scrollTo(0, 0);
       document.body.classList.remove('chat-open');
       return;
     }
   }
-  view.innerHTML = `<div class="panel empty"><h2>Page not found</h2><a class="btn btn-primary" href="#/">Go home</a></div>`;
+  document.title = `Page not found · Vaultrush`;
+  view.innerHTML = `<div class="panel empty"><h2>Page not found</h2><a class="btn btn-primary" href="/">Go home</a></div>`;
+}
+
+/** Same-site links move inside the page instead of loading it again. Left alone: links another handler has already handled (sign-in guards),
+ *  new-tab and modifier clicks, downloads, other sites, and in-page # links. */
+function wireLinks(): void {
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    const raw = a.getAttribute('href') ?? '';
+    if (!raw.startsWith('/') || raw.startsWith('//')) return;
+    e.preventDefault();
+    go(raw);
+  });
+  window.addEventListener('popstate', () => { void route(); });
+  // A leftover #/crash link (in a text from the database, an old bookmark opened in this tab): go to /crash instead.
+  window.addEventListener('hashchange', () => { const p = legacyHashPath(); if (p) go(p, { replace: true }); });
+  setNavigator(() => { void route(); });
 }
 
 async function boot() {
+  const legacy = legacyHashPath();                                      // an old #/crash link: show /crash, and keep only that in the history
+  if (legacy) history.replaceState(null, '', legacy);
   await initFair();
   renderFooter();
   renderSidebar();
@@ -287,7 +327,7 @@ async function boot() {
   startFeed();
   renderTicker();
   initChat($('#chat'));
-  window.addEventListener('hashchange', route);
+  wireLinks();
   route(); drawn = true;
   void hideSplash();                                                      // the loading screen from index.html
   wireTipsLink();

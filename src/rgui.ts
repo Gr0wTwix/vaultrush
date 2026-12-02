@@ -37,7 +37,7 @@ function showAgeGate(): void {
     <h2>Are you 18 or older?</h2>
     <p>Vaultrush is a <b>play-money</b> demo about skin games. Coins have no cash value, but gambling content is for adults only. You can set limits, take breaks and use self-exclusion at any time from <b>Account &gt; Responsible Play</b>.</p>
     <div class="rg-actions"><button class="btn btn-primary btn-lg" id="rgYes">I am 18 or older</button><button class="btn btn-ghost btn-lg" id="rgNo">No</button></div>
-    <p class="rg-fine">18+ · Play responsibly · <a href="#/responsible">Responsible play policy</a></p>`, 'rg-gate');
+    <p class="rg-fine">18+ · Play responsibly · <a href="/responsible">Responsible play policy</a></p>`, 'rg-gate');
   $('#rgYes', el).onclick = () => { confirmAge(state.rg); save(); sfx.click(); el.remove(); };
   $('#rgNo', el).onclick = () => { $('.rg-box', el).innerHTML = '<div class="rg-logo">!</div><h2>Sorry, you cannot play</h2><p>You must be 18 or older to use Vaultrush. If gambling is a problem for you or someone you know, free help is available from <a href="https://www.begambleaware.org" target="_blank" rel="noopener noreferrer">BeGambleAware</a>.</p>'; };
 }

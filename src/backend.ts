@@ -87,7 +87,9 @@ export async function deleteAccount(): Promise<void> {
 }
 
 // ---- sign-in methods ----------------------------------------------------------------------------------------------
-const here = (): string => window.location.origin + window.location.pathname;
+/** Where sign-in, e-mail links and Steam return to: always the site root, as before real page addresses (the root is what Supabase's
+ *  redirect list and the Steam function's allow-list are set up for). */
+const here = (): string => `${window.location.origin}/`;
 export type OAuthProvider = 'google';
 export interface SignUpMeta { display_name: string; terms_version: string; adult: boolean }
 
@@ -146,7 +148,7 @@ export async function finishSteamLogin(): Promise<string | null> {
   const token = params.get('steam_token'), err = params.get('steam_error');
   void hash;
   if (!token && !err) return null;
-  history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+  history.replaceState(null, '', window.location.pathname + window.location.search);   // drop the one-time token from the address
   if (err) return err === 'cancelled' ? 'Steam sign-in was cancelled.' : 'Steam sign-in failed. Try again.';
   const { error } = await (await getClient()).auth.verifyOtp({ token_hash: token as string, type: 'magiclink' });
   return error ? 'Steam sign-in failed. Try again.' : null;

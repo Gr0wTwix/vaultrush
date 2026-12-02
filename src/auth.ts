@@ -57,7 +57,7 @@ const formError = (root: HTMLElement, text: string): void => { const el = root.q
 
 const checks = (): string => `
   <label class="au-check"><input type="checkbox" id="auAdult"> <span>I confirm that <b>I am at least 18 years old</b></span></label><small class="au-err" id="auAdultErr" data-for="auAdult"></small>
-  <label class="au-check"><input type="checkbox" id="auTerms"> <span>I have read and agree to the <a href="#/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="#/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label><small class="au-err" id="auTermsErr" data-for="auTerms"></small>`;
+  <label class="au-check"><input type="checkbox" id="auTerms"> <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span></label><small class="au-err" id="auTermsErr" data-for="auTerms"></small>`;
 
 const GOOGLE = '<path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5.1a4.4 4.4 0 0 1-1.9 2.9v2.4h3.1c1.8-1.7 2.7-4.1 2.7-7z" fill="#4285f4"/><path d="M12 21c2.6 0 4.7-.9 6.3-2.3l-3.1-2.4c-.9.6-2 .9-3.2.9-2.5 0-4.6-1.7-5.3-3.9H3.5v2.5A9.5 9.5 0 0 0 12 21z" fill="#34a853"/><path d="M6.7 13.3a5.7 5.7 0 0 1 0-3.6V7.2H3.5a9.5 9.5 0 0 0 0 8.6z" fill="#fbbc05"/><path d="M12 6.4c1.4 0 2.7.5 3.7 1.4l2.8-2.8A9.5 9.5 0 0 0 3.5 7.2l3.2 2.5C7.4 8.1 9.5 6.4 12 6.4z" fill="#ea4335"/>';
 const STEAM = '<path d="M12 2a10 10 0 0 0-9.900 8.600l5.300 2.200a2.800 2.800 0 0 1 1.600-.5l2.400-3.400v-.1a3.800 3.800 0 1 1 3.800 3.800h-.1l-3.400 2.500a2.800 2.800 0 0 1-5.500.6L2.200 14A10 10 0 1 0 12 2zM7.800 17.400l-1.200-.5a2.100 2.100 0 1 0 1.100-2.900l1.300.5a1.500 1.500 0 1 1-1.200 2.900zm8-5a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5zm0-.9a1.600 1.600 0 1 0 0-3.200 1.600 1.600 0 0 0 0 3.200z" fill="currentColor"/>';
@@ -72,10 +72,10 @@ const providers = (cloud: boolean): string => {
   <div class="au-note" id="auNote" role="status">${why}</div>`;
 };
 
-const side = (): string => `<aside class="au-side"><div class="au-brand"><img src="brand/logo-dark.svg" alt="Vaultrush" width="190" height="36"></div>
+const side = (): string => `<aside class="au-side"><div class="au-brand"><img src="/brand/logo-dark.svg" alt="Vaultrush" width="190" height="36"></div>
   <h2>Play the vault.</h2><p>A play-money skin-game demo. Coins have no cash value and cannot be bought or withdrawn.</p>
   <ul><li>${icon('fair')} Every result can be re-checked</li><li>${icon('heart')} Limits, breaks and self-exclusion</li><li>${icon('id')} Age and identity checks (sandbox)</li></ul>
-  <small>By accessing the site, I attest that I am at least 18 years old and have read the <a href="#/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</small></aside>`;
+  <small>By accessing the site, I attest that I am at least 18 years old and have read the <a href="/terms" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</small></aside>`;
 
 let open: { el: HTMLElement; close: () => void } | null = null;
 let signedIn = false;
@@ -87,7 +87,7 @@ export const localSignedIn = (): boolean => !backendEnabled() && activeAccount()
 export async function logout(): Promise<void> {
   if (backendEnabled()) { try { await signOut(); } catch { /* the page reloads anyway */ } }
   setActive('');
-  location.hash = '#/'; location.reload();
+  location.assign('/');                                               // back to Home, reloaded as the new person
 }
 
 /** Makes an account the active one and reloads so its own state is loaded. A new account starts fresh. The welcome message is shown after the reload. */
@@ -100,7 +100,7 @@ function enterLocalAccount(id: string, username: string, fresh: boolean): void {
   }
   markKnown();
   try { sessionStorage.setItem(FLASH_KEY, fresh ? `Welcome, ${username}!` : `Welcome back, ${username}`); } catch { /* shown nowhere, harmless */ }
-  setActive(id); location.hash = '#/'; location.reload();
+  setActive(id); location.assign('/');
 }
 
 export function openAuth(opts: { tab?: Tab; reason?: string } = {}): void {

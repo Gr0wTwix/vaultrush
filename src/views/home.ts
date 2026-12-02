@@ -8,14 +8,14 @@ import { isLive } from '../live.js';
 
 // [href, icon, name, tagline, hook, css class]
 const GAMES = [
-  ['#/battles', 'battles', 'Battles', 'Up to 6 players, 7 modes', 'Winner takes all', 'g-battles'],
-  ['#/cases', 'cases', 'Cases', 'Unbox original collectibles', `${CASES.length} cases`, 'g-cases'],
-  ['#/crash', 'crash', 'Crash', 'Cash out before it busts', 'Up to 1000×', 'g-crash'],
-  ['#/double', 'double', 'Double', 'Purple, gray or green', 'Win up to 14×', 'g-double'],
-  ['#/plinko', 'plinko', 'Plinko', 'Drop and bounce', '3 risk levels', 'g-plinko'],
-  ['#/upgrade', 'upgrade', 'Upgrade', 'Risk it for a better item', 'Pick your odds', 'g-upgrade'],
-  ['#/mines', 'mines', 'Mines', "Don't hit the bomb", 'Up to 8×8 grids', 'g-mines'],
-  ['#/coinflip', 'coin', 'Coinflip', 'Head to head, 3D toss', 'PvP', 'g-coin'],
+  ['/battles', 'battles', 'Battles', 'Up to 6 players, 7 modes', 'Winner takes all', 'g-battles'],
+  ['/cases', 'cases', 'Cases', 'Unbox original collectibles', `${CASES.length} cases`, 'g-cases'],
+  ['/crash', 'crash', 'Crash', 'Cash out before it busts', 'Up to 1000×', 'g-crash'],
+  ['/double', 'double', 'Double', 'Purple, gray or green', 'Win up to 14×', 'g-double'],
+  ['/plinko', 'plinko', 'Plinko', 'Drop and bounce', '3 risk levels', 'g-plinko'],
+  ['/upgrade', 'upgrade', 'Upgrade', 'Risk it for a better item', 'Pick your odds', 'g-upgrade'],
+  ['/mines', 'mines', 'Mines', "Don't hit the bomb", 'Up to 8×8 grids', 'g-mines'],
+  ['/coinflip', 'coin', 'Coinflip', 'Head to head, 3D toss', 'PvP', 'g-coin'],
 ];
 
 const ART = { coin: 'coinflip' };   // icon name -> artwork file in assets/home
@@ -53,14 +53,14 @@ export function render(el) {
   const slides = [
     { cls: 's-vault', eyebrow: `${icon('bolt')} Play-money skin arena`, title: 'Open. Battle.<br><span class="grad">Rush the vault.</span>', text: 'Cases, battles, crash, upgrades and mines. Every result can be re-checked, and you start with 100 free coins.',
       cta: isAuthed()
-        ? '<a class="btn btn-primary btn-lg" href="#/cases">Open a case</a><a class="btn btn-ghost btn-lg" href="#/battles/create" data-needs-auth="battle">Start a battle</a>'
-        : '<button type="button" class="btn btn-primary btn-lg" data-auth-open="register">Create a free account</button><a class="btn btn-ghost btn-lg" href="#/cases">Browse cases</a>',
-      art: `<div class="hm-cases">${featured.map((c, i) => `<a href="#/case/${c.id}" class="float-case f${i}">${caseArt(c)}</a>`).join('')}</div>` },
+        ? '<a class="btn btn-primary btn-lg" href="/cases">Open a case</a><a class="btn btn-ghost btn-lg" href="/battles/create" data-needs-auth="battle">Start a battle</a>'
+        : '<button type="button" class="btn btn-primary btn-lg" data-auth-open="register">Create a free account</button><a class="btn btn-ghost btn-lg" href="/cases">Browse cases</a>',
+      art: `<div class="hm-cases">${featured.map((c, i) => `<a href="/case/${c.id}" class="float-case f${i}">${caseArt(c)}</a>`).join('')}</div>` },
     { cls: 's-legend', eyebrow: `${icon('star')} Chase the legends`, title: `${CASES.length} cases.<br><span class="grad gold">${CATALOGUE_TOTAL.toLocaleString('en-US')} skins.</span>`, text: 'From starter crates to knife-tier vaults. Peek inside any case with the eye button before you open it.',
-      cta: '<a class="btn btn-primary btn-lg" href="#/cases">Browse cases</a>',
+      cta: '<a class="btn btn-primary btn-lg" href="/cases">Browse cases</a>',
       art: `<div class="hm-items">${legends.map((it, i) => `<div class="hm-item i${i}" style="--rc:${RARITY[it.rarity].color}"><div class="hm-glow"></div>${itemArt(it)}<b>${fmt(it.value)}</b></div>`).join('')}</div>` },
     { cls: 's-mines', eyebrow: `${icon('mines')} Original`, title: 'Mines.<br><span class="grad">Find the gems.</span>', text: 'Pick a grid from 4×4 up to 8×8, choose your mines and cash out whenever you like. One wrong tile and the bet is gone.',
-      cta: '<a class="btn btn-primary btn-lg" href="#/mines">Play Mines</a>',
+      cta: '<a class="btn btn-primary btn-lg" href="/mines">Play Mines</a>',
       art: `<div class="hm-mines">${['', 'g', '', 'g', '', '', 'g', '', 'g', 'b', 'g', '', '', 'g', '', '', 'g', 'g'].map(c => `<i class="${c}"></i>`).join('')}</div>` },
   ];
 
@@ -72,7 +72,7 @@ export function render(el) {
       ${avatar(state.name, 44)}
       <div class="hm-who"><span class="muted small">Welcome back</span><b>${esc(state.name)}</b></div>
       <div class="hm-level"><span class="hm-lvl">LVL ${lvl}</span><div class="hm-bar"><i style="width:${pct.toFixed(1)}%"></i></div><span class="muted small">${Math.round(next - state.xp).toLocaleString('en-US')} XP to level ${lvl + 1}</span></div>
-      <div class="hm-welcome-cta"><a class="btn btn-ghost" href="#/rewards">${icon('gift')} Rewards</a><a class="btn btn-ghost" href="#/leaderboard">${icon('trophy')} Race</a></div>
+      <div class="hm-welcome-cta"><a class="btn btn-ghost" href="/rewards">${icon('gift')} Rewards</a><a class="btn btn-ghost" href="/leaderboard">${icon('trophy')} Race</a></div>
     </section>` : guestCard('You are browsing as a guest', 'Create a free account to play. Free coins, crates and rewards, bets and your own stats need an account.')}
 
     <section class="hm-car" id="car" role="region" aria-roledescription="carousel" aria-label="Featured">
@@ -86,19 +86,19 @@ export function render(el) {
     <section class="hm-games">
       ${GAMES.map(([href, ic, name, sub, hook, cls]) => `<a class="hm-game ${cls}" href="${href}" title="${sub}">
         <span class="hm-hook">${hook}</span>
-        <div class="hm-gicon"><img src="assets/home/${ART[ic] || ic}.webp" alt="" loading="lazy" decoding="async"></div>
+        <div class="hm-gicon"><img src="/assets/home/${ART[ic] || ic}.webp" alt="" loading="lazy" decoding="async"></div>
         <div class="hm-gtext"><b>${name}</b></div></a>`).join('')}
     </section>
 
     <section class="perks">
-      <a class="perk" href="#/rewards">${icon('gift')}<div><b>3 free cases</b><span>Welcome gift, plus a daily case</span></div></a>
-      <a class="perk" href="#/rewards">${icon('star')}<div><b>Rakeback & levels</b><span>Every bet earns XP and coins back</span></div></a>
-      <a class="perk" href="#/leaderboard">${icon('trophy')}<div><b>Daily race</b><span>1,000 coins for the top 10</span></div></a>
-      <a class="perk" href="#/fair">${icon('fair')}<div><b>Provably fair</b><span>Check any bet yourself</span></div></a>
+      <a class="perk" href="/rewards">${icon('gift')}<div><b>3 free cases</b><span>Welcome gift, plus a daily case</span></div></a>
+      <a class="perk" href="/rewards">${icon('star')}<div><b>Rakeback & levels</b><span>Every bet earns XP and coins back</span></div></a>
+      <a class="perk" href="/leaderboard">${icon('trophy')}<div><b>Daily race</b><span>1,000 coins for the top 10</span></div></a>
+      <a class="perk" href="/fair">${icon('fair')}<div><b>Provably fair</b><span>Check any bet yourself</span></div></a>
     </section>
 
-    <div class="panel-head" style="margin:0"><h2 class="section-title">Popular cases</h2><a class="small" href="#/cases">View all ${CASES.length} cases →</a></div>
-    <section class="case-grid">${CASES.slice(0, 12).map(c => `<a class="case-card" href="#/case/${c.id}" data-case="${c.id}" style="--hue:${c.hue}">${eyeBtn(c.id)}${caseArt(c)}<b>${esc(c.name)}</b>${riskBadge(c)}${money(c.price, 'price')}</a>`).join('')}</section>
+    <div class="panel-head" style="margin:0"><h2 class="section-title">Popular cases</h2><a class="small" href="/cases">View all ${CASES.length} cases →</a></div>
+    <section class="case-grid">${CASES.slice(0, 12).map(c => `<a class="case-card" href="/case/${c.id}" data-case="${c.id}" style="--hue:${c.hue}">${eyeBtn(c.id)}${caseArt(c)}<b>${esc(c.name)}</b>${riskBadge(c)}${money(c.price, 'price')}</a>`).join('')}</section>
 
     <section class="hm-two">
       <div class="panel">
@@ -107,9 +107,9 @@ export function render(el) {
       </div>
       <div class="hm-events">
         <h2 class="section-title">Events</h2>
-        <a class="hm-event e-race" href="#/leaderboard">${icon('trophy')}<div><b>Daily race</b><span>Top 10 wagerers split 1,000 coins</span></div><em>Join</em></a>
-        <a class="hm-event e-free" href="#/rewards">${icon('gift')}<div><b>Free crates</b><span>Daily case, level cases and rakeback</span></div><em>Claim</em></a>
-        <a class="hm-event e-fair" href="#/fair">${icon('fair')}<div><b>House-edge test</b><span>Simulate a million rounds in your browser</span></div><em>Run</em></a>
+        <a class="hm-event e-race" href="/leaderboard">${icon('trophy')}<div><b>Daily race</b><span>Top 10 wagerers split 1,000 coins</span></div><em>Join</em></a>
+        <a class="hm-event e-free" href="/rewards">${icon('gift')}<div><b>Free crates</b><span>Daily case, level cases and rakeback</span></div><em>Claim</em></a>
+        <a class="hm-event e-fair" href="/fair">${icon('fair')}<div><b>House-edge test</b><span>Simulate a million rounds in your browser</span></div><em>Run</em></a>
       </div>
     </section>
 
@@ -126,7 +126,7 @@ export function render(el) {
       <div class="panel hm-faq"><div class="panel-head"><h2>Questions</h2><span class="muted small">About this demo</span></div>
         ${faq(live).map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       <div class="hm-community">
-        <img src="assets/home/community.webp" alt="" loading="lazy" decoding="async">
+        <img src="/assets/home/community.webp" alt="" loading="lazy" decoding="async">
         <span class="eyebrow">${icon('chat')} Live chat</span>
         <h2>Join the conversation.</h2>
         <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : ' Right now the chat and the other players are simulated demo activity.'}</p>

@@ -16,7 +16,7 @@ export function render(el: HTMLElement, kind: string = 'terms'): void {
   el.innerHTML = `<div class="page-head"><h1>${esc(fill(d.title))}</h1><p class="muted">${esc(fill(d.intro))}</p>
       ${d.legal ? `<p class="muted small">Version ${TERMS_VERSION} · last updated ${esc(LEGAL_META[slug] ? LEGAL_META[slug]!.published_at.slice(0, 10) : C.updated)} · ${esc(C.name)} (fictional)</p>` : ''}</div>
     <div class="legal-wrap">
-      <nav class="legal-nav panel" aria-label="Legal and information pages">${LEGAL_ORDER.map(k => `<a href="#/${k}" ${k === slug ? 'aria-current="page" class="on"' : ''}>${esc(DOCS[k]!.title.replace(/ \(sandbox\)/, ''))}</a>`).join('')}<a href="#/responsible">Responsible play</a><a href="#/fair">Provably fair</a></nav>
+      <nav class="legal-nav panel" aria-label="Legal and information pages">${LEGAL_ORDER.map(k => `<a href="/${k}" ${k === slug ? 'aria-current="page" class="on"' : ''}>${esc(DOCS[k]!.title.replace(/ \(sandbox\)/, ''))}</a>`).join('')}<a href="/responsible">Responsible play</a><a href="/fair">Provably fair</a></nav>
       <div class="panel legal">${d.sections.map(([h, bs]) => `<h2>${esc(fill(h))}</h2>${bs.map(block).join('')}`).join('')}
         <p class="muted small">${C.demo ? 'The company details above are fictional placeholders. ' : ''}This is a plain-language demonstration text, not legal advice. Have a lawyer review it before offering any real service.</p></div>
     </div>`;

@@ -10,7 +10,7 @@ vi.mock('../src/backend.js', async orig => ({
 const { browserFamily, initErrorReports, ownSource, report, resetErrorReports, routeNow } = await import('../src/error-report.js');
 const flush = async (): Promise<void> => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
 
-beforeEach(() => { srv.calls = []; resetErrorReports(); location.hash = '#/crash?id=abc'; });
+beforeEach(() => { srv.calls = []; resetErrorReports(); history.replaceState(null, '', '/crash?id=abc'); });
 
 describe('error reports', () => {
   it('names the browser family only', () => {
@@ -24,7 +24,7 @@ describe('error reports', () => {
     expect(ownSource(`${location.origin}/assets/index-AbC.js`, 10, 4)).toBe('/assets/index-AbC.js:10:4');
     expect(ownSource('https://elsewhere.example/assets/index-AbC.js', 1, 1)).toBeNull();
     expect(ownSource('chrome-extension://abc/content.js', 1, 1)).toBeNull();
-    expect(routeNow()).toBe('#/crash');
+    expect(routeNow()).toBe('/crash');
   });
   it('sends each different error once, at most 5 a page load, ignores known noise, and never throws when the database is missing it', async () => {
     report('TypeError: a is undefined', '/assets/index-AbC.js:1:2');
@@ -33,7 +33,7 @@ describe('error reports', () => {
     for (let i = 0; i < 10; i++) report(`Error number ${i}`, null);
     await flush();
     expect(srv.calls).toHaveLength(5);
-    expect(srv.calls[0]).toEqual(['report_error', { p_message: 'TypeError: a is undefined', p_source: '/assets/index-AbC.js:1:2', p_route: '#/crash', p_browser: expect.any(String) }]);
+    expect(srv.calls[0]).toEqual(['report_error', { p_message: 'TypeError: a is undefined', p_source: '/assets/index-AbC.js:1:2', p_route: '/crash', p_browser: expect.any(String) }]);
   });
   it('listens to page errors and unhandled promise failures, but not to other sites\' scripts', async () => {
     initErrorReports();

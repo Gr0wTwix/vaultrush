@@ -93,7 +93,7 @@ export function render(el) {
     for (const u of [...sel]) if (!state.inv.some(i => i.uid === u)) sel.delete(u);
     $('#invPick', el).innerHTML = state.inv.length
       ? state.inv.map(e => `<button class="pick ${sel.has(e.uid) ? 'on' : ''}" data-u="${e.uid}">${itemCard(itemOf(e.id), { compact: true })}</button>`).join('')
-      : `<div class="muted small">No items yet. <a href="#/cases">Open a case</a> or stake coins instead.</div>`;
+      : `<div class="muted small">No items yet. <a href="/cases">Open a case</a> or stake coins instead.</div>`;
     $$('#invPick .pick', el).forEach(b => b.onclick = () => {
       if (busy) return;
       const u = b.dataset.u;

@@ -29,7 +29,7 @@ export function ownSource(file: string | undefined, line?: number, col?: number)
 }
 
 /** The section of the site, without anything after "?" (a player id or a code could be there). */
-export const routeNow = (): string => (location.hash || '#/').split('?')[0]!.slice(0, 40);
+export const routeNow = (): string => (location.pathname || '/').slice(0, 40);
 
 export function report(message: string, source: string | null): void {
   const msg = String(message || '').slice(0, 500);

@@ -56,7 +56,7 @@ export const blockedBy = (): 'maintenance' | 'country' | null => {
 
 export function pausedPanel(game: string): string {
   const name = GAME_NAMES[game] ?? 'This game';
-  return `<div class="panel empty site-paused"><h2>${esc(name)} is paused</h2><p class="muted">It has been switched off for now. Anything you already put in is safe. Try another game or check back soon.</p><a class="btn btn-primary" href="#/">Go home</a></div>`;
+  return `<div class="panel empty site-paused"><h2>${esc(name)} is paused</h2><p class="muted">It has been switched off for now. Anything you already put in is safe. Try another game or check back soon.</p><a class="btn btn-primary" href="/">Go home</a></div>`;
 }
 
 function renderNotice(): void {
@@ -77,7 +77,7 @@ function renderBlock(): void {
   const text = why === 'country'
     ? `Vaultrush is not available where you are${cur.country ? ` (${esc(cur.country)})` : ''}. We are sorry about that.`
     : esc(cur.maintenance_message || 'We are making improvements. Please check back in a little while.');
-  document.body.append(h(`<div class="site-block" id="siteBlock" role="alertdialog" aria-modal="true" aria-labelledby="siteBlockT"><div class="site-block-card"><img class="site-block-logo" src="brand/logo-dark.svg" alt="Vaultrush" width="200" height="38"><h1 id="siteBlockT">${title}</h1><p>${text}</p>${why === 'maintenance' ? '<p class="muted small">Your coins and items are safe. This page checks again by itself.</p>' : ''}</div></div>`));
+  document.body.append(h(`<div class="site-block" id="siteBlock" role="alertdialog" aria-modal="true" aria-labelledby="siteBlockT"><div class="site-block-card"><img class="site-block-logo" src="/brand/logo-dark.svg" alt="Vaultrush" width="200" height="38"><h1 id="siteBlockT">${title}</h1><p>${text}</p>${why === 'maintenance' ? '<p class="muted small">Your coins and items are safe. This page checks again by itself.</p>' : ''}</div></div>`));
 }
 /** Draw the banner and the full-screen message for the current status. */
 export function applySiteUi(): void {

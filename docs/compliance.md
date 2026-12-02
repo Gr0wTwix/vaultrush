@@ -10,7 +10,7 @@ Everything here is a **demonstration** for a play-money site. No gambling licenc
 - **Where the rules run.** With the server wallet on (every cloud account) **the database enforces all of this, not the page**: see "Where the limits are enforced" below. `betBlockReason()` above is the gate of the browser-only fallback.
 - **Reality check.** A periodic pop-up with session time and net result, with options to keep playing, review limits, or take a 24-hour break. Play time is tracked in the background; the on-screen session timer was removed from the top bar at the owner's request.
 - **18+ confirmation.** A tickbox when registering, and the database function `complete_signup` refuses a profile without it. Signed-in browser accounts also get an age gate if the confirmation is missing.
-- **Self-assessment.** A short PGSI-style questionnaire with links to free support organisations (Responsible play page, `#/responsible`).
+- **Self-assessment.** A short PGSI-style questionnaire with links to free support organisations (Responsible play page, `/responsible`).
 
 ### Where the limits are enforced (`0018_server_limits.sql`)
 
@@ -64,14 +64,14 @@ A payout simulator evaluates a request without changing anything and explains ea
 
 Because coins cannot actually be withdrawn, these rules run against a simulated payout request only.
 
-## RNG lab (`rng.ts`, `rnglab.ts`, `#/rng`)
+## RNG lab (`rng.ts`, `rnglab.ts`, `/rng`)
 
 - Statistical tests from NIST SP 800-22 (frequency, block frequency, runs, longest run, and others), checked against the examples published in the standard.
 - FIPS 140-2 power-up tests, a Kolmogorov-Smirnov uniformity test, an SP 800-90B-style health monitor that raises an alarm during play, and a nonce audit.
 - The page runs the suite on the game's own random source and shows pass/fail per test.
 - **Not a certification.** Real certification comes from an accredited test lab (for example GLI or BMM). This is the in-house equivalent for development.
 
-## Provably fair (`fair.ts`, `#/fair`)
+## Provably fair (`fair.ts`, `/fair`)
 
 - Every roll is `HMAC-SHA256(serverSeed, clientSeed:nonce:round)`, 4 bytes per float.
 - The server seed hash is shown before play; rotating reveals the old seed so past bets can be recomputed on the Fairness page.

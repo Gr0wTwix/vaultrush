@@ -13,7 +13,7 @@ What Vaultrush is built on, what it must do, and the limits it works within. For
 
 | Layer | Choice |
 |---|---|
-| Page | TypeScript 7, Vite 8, no UI framework; hash routes (`#/…`) in `src/app.ts` |
+| Page | TypeScript 7, Vite 8, no UI framework; real page addresses (`/crash`) in `src/app.ts` and `src/nav.ts`; the host serves the page for any address without a file extension |
 | Hosting | Vercel, static build (`dist/`); the admin site is a separate build (`dist-admin/`) with its own project config (`vercel.admin.json`) |
 | Database and accounts | Supabase: Postgres with row-level security, Auth (Google, e-mail, Steam through an Edge Function), Realtime |
 | Server code | SQL functions in `supabase/migrations/` (security definer, fixed search path); Edge Functions `steam-login` and `close-login` |

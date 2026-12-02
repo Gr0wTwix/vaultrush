@@ -106,7 +106,7 @@ export function openAccount(tab = 'account') {
 
     // ---- Affiliates ---------------------------------------------------------------------------------------
     affiliates() {
-      const link = `${location.origin}${location.pathname}#/?ref=${encodeURIComponent(state.name)}`;
+      const link = `${location.origin}/?ref=${encodeURIComponent(state.name)}`;
       const tiers = [[1, 1, 0], [2, 1.5, 100], [3, 2, 1000], [4, 2.5, 2500], [5, 3, 5000]];
       pane.innerHTML = `${head('Affiliates', 'Invite friends and earn a kickback on what they wager. Demo mode: referrals need a server, so the numbers stay at zero.')}
         <div class="ac-stats three"><div class="ac-stat"><b class="pos">Tier 1</b><span>1% kickback</span></div><div class="ac-stat">${money(0)}<span>Total wagered by referrals</span></div><div class="ac-stat"><b>0</b><span>Current users</span></div></div>
@@ -132,7 +132,7 @@ export function openAccount(tab = 'account') {
           ${switchRow('acLvl', 'Level-up pop-ups', state.ui.levelPopup)}
           ${switchRow('acStream', 'Streamer mode', state.ui.streamer, 'Blurs your balance and name')}
           <div class="ac-row"><span>Battle animation speed</span><div class="seg" id="acSpd">${['normal', 'fast', 'turbo'].map(v => `<button data-v="${v}" class="${state.speed === v ? 'active' : ''}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div></div></div>
-        <div class="ac-card"><h3>Fairness</h3><p class="ac-note">Your server and client seed pair decides every result. Verify bets on the <a href="#/fair" id="acFairLink">Fairness page</a>.</p>
+        <div class="ac-card"><h3>Fairness</h3><p class="ac-note">Your server and client seed pair decides every result. Verify bets on the <a href="/fair" id="acFairLink">Fairness page</a>.</p>
           <label class="ac-field">Current server seed (hashed)<div class="ac-copy"><code>${esc(f.serverHash)}</code><button data-copy="${esc(f.serverHash)}" aria-label="Copy">${icon('copy')}</button></div></label>
           <label class="ac-field">Next server seed (hashed)<div class="ac-copy"><code>${esc(f.next.serverHash)}</code><button data-copy="${esc(f.next.serverHash)}" aria-label="Copy">${icon('copy')}</button></div></label>
           <label class="ac-field">Current client seed<div class="ac-copy"><code>${esc(f.clientSeed)}</code><button data-copy="${esc(f.clientSeed)}" aria-label="Copy">${icon('copy')}</button></div></label>

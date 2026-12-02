@@ -6,6 +6,7 @@ import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, i
 import { sfx } from '../sfx.js';
 import { eyeBtn } from '../preview.js';
 import { serverWallet, openCases, releaseItems } from '../wallet.js';
+import { go } from '../nav.js';
 
 /** How many cases can be opened at once (the same choice as on the case page). */
 const COUNTS = [1, 2, 3, 4, 6];
@@ -31,7 +32,7 @@ export function renderList(el) {
       .filter(c => tag === 'all' || (tag === 'fav' ? state.favs.includes(c.id) : tag === 'odds' ? c.tag !== 'official' : c.tag === tag))
       .filter(c => !q || c.name.toLowerCase().includes(q))
       .sort((a, b) => (sort === 'price-asc' ? a.price - b.price : b.price - a.price));
-    $('#grid', el).innerHTML = list.map(c => `<a class="case-card" href="#/case/${c.id}" data-case="${c.id}" style="--hue:${c.hue}">
+    $('#grid', el).innerHTML = list.map(c => `<a class="case-card" href="/case/${c.id}" data-case="${c.id}" style="--hue:${c.hue}">
       ${eyeBtn(c.id)}<button class="fav ${state.favs.includes(c.id) ? 'on' : ''}" data-fav="${c.id}" aria-label="Favourite">${icon('star')}</button>
       ${c.tag !== 'official' ? `<span class="case-tag">${esc(c.tag)}</span>` : ''}
       ${caseArt(c)}<b>${esc(c.name)}</b><span class="muted small">Top drop ${money(c.entries[0].item.value)}</span>${riskBadge(c)}${money(c.price, 'price')}
@@ -39,7 +40,7 @@ export function renderList(el) {
       <div class="qo-back" hidden><b>${esc(c.name)}</b><div class="seg qo-count" role="group" aria-label="How many">${COUNTS.map(n => `<button type="button" data-qn="${n}" class="${n === 1 ? 'active' : ''}">${n}</button>`).join('')}</div>
         <button type="button" class="btn btn-primary btn-sm qo-open" data-needs-auth="bet">Open for ${money(c.price)}</button><button type="button" class="btn btn-ghost btn-sm qo-view">View case</button>
         <button type="button" class="qo-close" aria-label="Close quick open">×</button></div></a>`).join('')
-      || '<div class="muted">No cases match. <a href="#/cases" id="clr">Clear filters</a></div>';
+      || '<div class="muted">No cases match. <a href="/cases" id="clr">Clear filters</a></div>';
     $$('[data-fav]', el).forEach(b => b.onclick = e => { e.preventDefault(); toggleFav(b.dataset.fav); draw(); });
     // Quick open: the card turns over to show "how many" and an Open button; Open goes to the case page and opens there (same checks, same reels).
     $$('.case-card', el).forEach(card => {
@@ -55,8 +56,8 @@ export function renderList(el) {
         $$('[data-qn]', back).forEach(x => x.classList.toggle('active', x === b));
         $('.qo-open', back).innerHTML = `Open ${n > 1 ? `${n}× ` : ''}for ${money(round2(c.price * n))}`;
       });
-      $('.qo-open', back).onclick = e => { stop(e); handoff.quickOpen = { id: c.id, count: n }; location.hash = `#/case/${c.id}`; };
-      $('.qo-view', back).onclick = e => { stop(e); location.hash = `#/case/${c.id}`; };
+      $('.qo-open', back).onclick = e => { stop(e); handoff.quickOpen = { id: c.id, count: n }; go(`/case/${c.id}`); };
+      $('.qo-view', back).onclick = e => { stop(e); go(`/case/${c.id}`); };
       back.onclick = e => stop(e);                                        // a click on the back side never follows the card's link
       back.onkeydown = e => { if (e.key === 'Escape') { stop(e); show(false); } };
     });
@@ -75,11 +76,11 @@ function toggleFav(id) {
 
 export function renderCase(el, id) {
   const c = CASE[id];
-  if (!c || c.reward) { el.innerHTML = `<div class="panel empty"><h2>Case not found</h2><a class="btn btn-primary" href="#/cases">All cases</a></div>`; return; }
+  if (!c || c.reward) { el.innerHTML = `<div class="panel empty"><h2>Case not found</h2><a class="btn btn-primary" href="/cases">All cases</a></div>`; return; }
   let count = 1, busy = false, alive = true, held: string[] = [];       // items the server has given but whose reels are still turning
 
   el.innerHTML = `
-    <a class="back" href="#/cases">← All cases</a>
+    <a class="back" href="/cases">← All cases</a>
     <section class="case-hero" style="--hue:${c.hue}">
       <div class="case-hero-art">${caseArt(c, 'xl')}</div>
       <div class="case-hero-info">

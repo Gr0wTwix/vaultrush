@@ -77,7 +77,7 @@ export function renderResponsible(pane: HTMLElement, ctx: PaneCtx): void {
     <div class="ac-card"><h3>Need to talk to someone?</h3>
       <p class="ac-note">Free, confidential support:</p>
       <ul class="rg-help">${HELP_RESOURCES.map(h => `<li><a href="${h.url}" target="_blank" rel="noopener noreferrer">${esc(h.name)}</a></li>`).join('')}</ul>
-      <p class="ac-note">You must be 18 or older to play. <a href="#/responsible" id="rgPolicy">Read our responsible-play policy</a>.</p>
+      <p class="ac-note">You must be 18 or older to play. <a href="/responsible" id="rgPolicy">Read our responsible-play policy</a>.</p>
     </div>
     ${rg.log.length ? `<div class="ac-card"><h3>Recent changes</h3><ul class="rg-log">${rg.log.slice(0, 8).map(l => `<li><span class="muted">${when(l.at)}</span> ${esc(l.text)}</li>`).join('')}</ul></div>` : ''}`;
 

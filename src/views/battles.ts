@@ -9,6 +9,7 @@ import { sfx } from '../sfx.js';
 import { FORMATS, decide, shareOf } from '../battle-math.js';
 import { serverWallet, freezeBalance, unfreezeBalance } from '../wallet.js';
 import { GS } from '../game-settings.js';
+import { go } from '../nav.js';
 export { FORMATS };
 export const MODES = {
   normal: { label: 'Normal', desc: 'Highest total wins everything.' },
@@ -142,7 +143,7 @@ export function renderCreate(el) {
   let format = draft?.format || '1v1', mode = draft?.mode || 'normal';
   el.innerHTML = `
     <div class="page-head bt2-head">
-      <div class="bt2-back-row"><a class="bt2-back" href="#/battles" aria-label="Back to battles" title="Back to battles">←</a>
+      <div class="bt2-back-row"><a class="bt2-back" href="/battles" aria-label="Back to battles" title="Back to battles">←</a>
         <div><h1>${icon('battles')} Create battle</h1><p class="muted">Pick a mode, the players and the cases. ${isLive() ? 'Friends can join from the Battles page or from the link you share. You can also call bots into empty seats.' : 'Empty seats are filled by bots.'} Bots play for the house: if a bot wins, the pot is gone.</p></div></div>
     </div>
 
@@ -294,7 +295,7 @@ export function renderCreate(el) {
   }
   $('#createBtn', el).onclick = async () => {
     const b = await createBattle([...picked], format, mode);
-    if (b) location.hash = `#/battle/${b.id}`;
+    if (b) go(`/battle/${b.id}`);
   };
   drawFormats(); drawModes(); drawPicked();
 
@@ -313,7 +314,7 @@ export function renderList(el) {
         <p class="muted"><b class="bt2-live" id="stOpen">0</b> active battles · <span id="stPot"></span> in the pot. Join one below or start your own.${LIVE ? ' <b class="cf-livetag">Live: real players</b>' : ''}</p></div>
       <div class="bt2-headr">
         <label class="bt2-sort"><span class="muted small">Sort</span><select id="lobSort"><option value="new">Newest</option><option value="cost">Highest cost</option><option value="cheap">Lowest cost</option></select></label>
-        <a class="btn btn-primary btn-lg" href="#/battles/create" id="goCreate" data-needs-auth="battle">${icon('battles')} Create battle</a>
+        <a class="btn btn-primary btn-lg" href="/battles/create" id="goCreate" data-needs-auth="battle">${icon('battles')} Create battle</a>
       </div>
     </div>
     <section class="bt2-open">
@@ -336,26 +337,26 @@ export function renderList(el) {
     let shown = lobs().filter(l => filter === 'all' || (filter === 'solo' ? !FORMATS[l.format].teams : filter === 'team' ? FORMATS[l.format].teams : costOf(l.ids) < 5));
     if (sort === 'cost') shown = [...shown].sort((a, b) => costOf(b.ids) - costOf(a.ids));
     if (sort === 'cheap') shown = [...shown].sort((a, b) => costOf(a.ids) - costOf(b.ids));
-    $('#lobbies', el).innerHTML = shown.map(lobRow).join('') || `<div class="ac-empty muted">No battles match this filter right now. <a href="#/battles/create" data-needs-auth="battle">Create one</a>${LIVE ? ' and send the link to a friend.' : ''}</div>`;
+    $('#lobbies', el).innerHTML = shown.map(lobRow).join('') || `<div class="ac-empty muted">No battles match this filter right now. <a href="/battles/create" data-needs-auth="battle">Create one</a>${LIVE ? ' and send the link to a friend.' : ''}</div>`;
     $('#stOpen', el).textContent = lobs().length;
     $('#stPot', el).innerHTML = money(round2(lobs().reduce((sum, l) => sum + costOf(l.ids) * FORMATS[l.format].size, 0)));
     $$('#lobbies [data-id]', el).forEach(btn => btn.onclick = async () => {
       const l = lobs().find(x => String(x.uid) === btn.dataset.id);
       if (!l) return toast('That battle just filled up', 'error');
       if (LIVE) {
-        if (l.mine) { location.hash = `#/battle/${l.uid}`; return; }
+        if (l.mine) { go(`/battle/${l.uid}`); return; }
         const cost = costOf(l.ids);
         if (!debit(cost)) return toast(debitError(cost), 'error');
         try {
           const r = await joinLiveBattle(l.uid);
           if (r.status === 'running') freezeBalance(cost);          // I filled the last seat: the database may have paid me already; the page shows it when the battle ends
-          tellBalance(r); location.hash = `#/battle/${l.uid}`;
+          tellBalance(r); go(`/battle/${l.uid}`);
         }
         catch (e) { credit(cost); toast(e instanceof Error ? e.message : 'Could not join', 'error'); void loadLive(); }
         return;
       }
       const b = await createBattle(l.ids, l.format, l.mode, l.bots);
-      if (b) { lobs().splice(lobs().indexOf(l), 1); location.hash = `#/battle/${b.id}`; }
+      if (b) { lobs().splice(lobs().indexOf(l), 1); go(`/battle/${b.id}`); }
     });
   };
   $$('#lobTabs .tab', el).forEach(t => t.onclick = () => { $$('#lobTabs .tab', el).forEach(x => x.classList.toggle('active', x === t)); filter = t.dataset.f; drawLobbies(); });
@@ -389,7 +390,7 @@ const jackpotWeights = (mode, totals) => {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const notFound = (el, msg) => { el.innerHTML = `<div class="panel empty"><h2>Battle not found</h2><p class="muted">${msg}</p><a class="btn btn-primary" href="#/battles">Back to battles</a></div>`; };
+const notFound = (el, msg) => { el.innerHTML = `<div class="panel empty"><h2>Battle not found</h2><p class="muted">${msg}</p><a class="btn btn-primary" href="/battles">Back to battles</a></div>`; };
 
 export function renderBattle(el, id) {
   if (UUID.test(id)) return renderLiveBattle(el, id);
@@ -453,9 +454,9 @@ function drawBattle(el, b) {
 
   el.innerHTML = `
     <div class="bt-top">
-      <a class="back" href="#/battles">← Back to battles</a>
+      <a class="back" href="/battles">← Back to battles</a>
       <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><span class="tag ${b.mode}">${MODES[b.mode].label}</span></div>
-      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="#/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a><button class="btn btn-ghost btn-sm" id="shareB">Share</button></div>
+      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a><button class="btn btn-ghost btn-sm" id="shareB">Share</button></div>
     </div>
     <div class="bt-sub">
       <div class="bt-total"><span class="muted small">Total</span><span id="pot">${money(0)}</span><span class="muted small">· cost ${fmt(b.cost)}</span></div>
@@ -529,17 +530,17 @@ function drawBattle(el, b) {
   const cancelBattle = silent => {
     if (b.started || b.cancelled) return;
     if (b.live) {
-      if (b.me < 0) { if (!silent) location.hash = '#/battles'; return; }
+      if (b.me < 0) { if (!silent) go('/battles'); return; }
       const creator = b.isCreator;
       leaveLiveBattle(b.id).then(() => {
         refundOnce(creator ? `b:${b.id}` : `bl:${b.id}:${Date.now()}`, b.cost);
-        if (!silent) { toast(creator ? `Battle cancelled: ${fmt(b.cost)} refunded` : `You left the battle: ${fmt(b.cost)} refunded`); location.hash = '#/battles'; }
+        if (!silent) { toast(creator ? `Battle cancelled: ${fmt(b.cost)} refunded` : `You left the battle: ${fmt(b.cost)} refunded`); go('/battles'); }
       }).catch(e => { if (!silent) toast(e instanceof Error ? e.message : 'Could not leave', 'error'); });
       return;
     }
     b.cancelled = true; b.credited = true;
     credit(b.cost);
-    if (!silent) { toast(`Battle cancelled: ${fmt(b.cost)} refunded`); location.hash = '#/battles'; }
+    if (!silent) { toast(`Battle cancelled: ${fmt(b.cost)} refunded`); go('/battles'); }
   };
   $('#cancelB', el).onclick = () => cancelBattle(false);
 
@@ -560,7 +561,7 @@ function drawBattle(el, b) {
       if (b.cancelled) return;
       b.cancelled = true;
       if (b.me >= 0 && refundOnce(`b:${b.id}`, b.cost)) toast(`The creator cancelled this battle: ${fmt(b.cost)} refunded`);
-      location.hash = '#/battles';
+      go('/battles');
       return;
     }
     const before = b.joined.slice();
@@ -733,11 +734,11 @@ function drawBattle(el, b) {
       ${canUpgrade ? `<button class="btn btn-cash" id="upWin">${icon('upgrade')} Upgrade win</button>` : ''}
       <button class="btn btn-primary" id="rematch" data-needs-auth="battle">Recreate ${money(b.cost)}</button></div>`);
     $('#replay', el).onclick = () => play(true);
-    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; location.hash = '#/battles/create'; };
-    if (canUpgrade) $('#upWin', el).onclick = () => { handoff.upgradeCoins = share; location.hash = '#/upgrade'; };
+    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; go('/battles/create'); };
+    if (canUpgrade) $('#upWin', el).onclick = () => { handoff.upgradeCoins = share; go('/upgrade'); };
     $('#rematch', el).onclick = async () => {
       const nb = await createBattle(b.ids, b.format, b.mode, b.live ? [] : b.players.filter(p => p.bot).map(p => p.name));
-      if (nb) location.hash = `#/battle/${nb.id}`;
+      if (nb) go(`/battle/${nb.id}`);
     };
   };
   play(false);

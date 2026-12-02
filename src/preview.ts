@@ -11,7 +11,7 @@ export function previewCase(id) {
     <div class="pv-head" style="--hue:${c.hue}">
       <div class="pv-art">${caseArt(c)}</div>
       <div><h2>${esc(c.name)}</h2><div class="pv-price">${money(c.price)} <span class="muted small">· ${c.entries.length} items · top drop ${money(c.entries[0].item.value)}</span></div></div>
-      <a class="btn btn-primary" href="#/case/${c.id}" id="pvOpen">Open case</a>
+      <a class="btn btn-primary" href="/case/${c.id}" id="pvOpen">Open case</a>
     </div>
     <div class="pv-title">Items in this case</div>
     <div class="contents pv-grid">${c.entries.map(e => itemCard(e.item, { extra: `<div class="chance">${(e.chance * 100).toFixed(e.chance < 0.01 ? 3 : e.chance < 0.1 ? 2 : 1)}%</div>` })).join('')}</div>`, { wide: true });

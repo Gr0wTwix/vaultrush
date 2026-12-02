@@ -10,21 +10,23 @@ The screens of Vaultrush, how people move between them, and the main journeys fr
 
 ## Routes
 
+Every page has its own address (`/crash`, `/case/starter`), so a page can be bookmarked, shared or opened from a search result. Links inside the site change the page without reloading it, and Back and Forward work. An old `#/crash` link opens `/crash`.
+
 | Address | Screen |
 |---|---|
-| `#/` | Home: welcome, featured games, case grid, live drops |
-| `#/cases` | Case list: search, price bands, tags, favourites, risk labels, quick open |
-| `#/case/<id>` | One case: open 1 to 6, demo spin, contents with chances and ticket ranges |
-| `#/battles` | Open battles to join or watch |
-| `#/battles/create` | Create a battle: mode, players, cases, speed |
-| `#/battle/<id>` | A battle: lobby, countdown, rounds, result |
-| `#/upgrade` | Upgrade: stake items or coins, pick a target, chance, Auto |
-| `#/crash`, `#/double`, `#/plinko`, `#/mines`, `#/coinflip` | The other games |
-| `#/inventory` | Items held, sell one or all |
-| `#/rewards`, `#/leaderboard` | Free crates, rakeback, calendar, promo codes; the daily race |
-| `#/profile` | Player profile and statistics |
-| `#/fair`, `#/rng` | Provably fair verifier; the RNG lab |
-| `#/responsible` and the legal pages | Policy pages (`terms`, `privacy`, `cookies`, `refunds`, `aml`, `rules`, `ethics`, `disclaimer`, `about`, `contact`) |
+| `/` | Home: welcome, featured games, case grid, live drops |
+| `/cases` | Case list: search, price bands, tags, favourites, risk labels, quick open |
+| `/case/<id>` | One case: open 1 to 6, demo spin, contents with chances and ticket ranges |
+| `/battles` | Open battles to join or watch |
+| `/battles/create` | Create a battle: mode, players, cases, speed |
+| `/battle/<id>` | A battle: lobby, countdown, rounds, result |
+| `/upgrade` | Upgrade: stake items or coins, pick a target, chance, Auto |
+| `/crash`, `/double`, `/plinko`, `/mines`, `/coinflip` | The other games |
+| `/inventory` | Items held, sell one or all |
+| `/rewards`, `/leaderboard` | Free crates, rakeback, calendar, promo codes; the daily race |
+| `/profile` | Player profile and statistics |
+| `/fair`, `/rng` | Provably fair verifier; the RNG lab |
+| `/responsible` and the legal pages | Policy pages (`terms`, `privacy`, `cookies`, `refunds`, `aml`, `rules`, `ethics`, `disclaimer`, `about`, `contact`) |
 | anything else | "Page not found" |
 
 The **account window** (from the account menu) has its own tabs: Account, Security, Affiliates, Options, Game History, Transactions, Verification, Responsible Play, Cloud Account.

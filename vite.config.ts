@@ -15,9 +15,9 @@ export function siteOrigin(host: string | undefined = process.env['VERCEL_PROJEC
   };
 }
 
-// Relative base: the built site works from any path (Vercel root, GitHub Pages, a sub-folder).
+// Root base: pages have real addresses (/case/starter), so the site's files are found from the site root, not from the page's folder.
 export default defineConfig({
-  base: './',
+  base: '/',
   plugins: [siteOrigin()],
   build: {
     target: 'es2022',

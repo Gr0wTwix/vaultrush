@@ -26,7 +26,7 @@ export function render(el: HTMLElement): void {
     <div class="panel rgp-block"><h2>If gambling stops being fun</h2>
       <p class="muted">Set a limit or start a break from your account, and consider talking to someone. Free and confidential support:</p>
       <ul class="rg-help">${HELP_RESOURCES.map(h => `<li><a href="${h.url}" target="_blank" rel="noopener noreferrer">${esc(h.name)}</a></li>`).join('')}</ul></div>
-    <div class="panel rgp-block"><h2>Fair games</h2><p class="muted">Every result is generated from a committed seed and can be re-checked on the <a href="#/fair">Fairness page</a>. The generator is tested continuously in the <a href="#/rng">RNG lab</a>.</p></div>`;
+    <div class="panel rgp-block"><h2>Fair games</h2><p class="muted">Every result is generated from a committed seed and can be re-checked on the <a href="/fair">Fairness page</a>. The generator is tested continuously in the <a href="/rng">RNG lab</a>.</p></div>`;
   el.querySelectorAll('[data-tab]').forEach(b => (b as HTMLElement).onclick = () => openAccount((b as HTMLElement).dataset.tab as string));
   void $;
 }

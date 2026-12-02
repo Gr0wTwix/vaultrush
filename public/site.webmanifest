@@ -2,7 +2,7 @@
   "name": "Vaultrush",
   "short_name": "Vaultrush",
   "description": "Play-money skin games. Coins have no cash value.",
-  "start_url": "./#/",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#090d15",
   "theme_color": "#090d15",

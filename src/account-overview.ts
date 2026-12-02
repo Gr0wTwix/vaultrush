@@ -43,13 +43,13 @@ export function renderOverview(pane: HTMLElement, ctx: PaneCtx, go: (tab: string
 
     <h3 class="ov-h">Level cases</h3>
     <div class="ov-cases">${LEVEL_CASES.map(([req, id]) => { const used = state.keysUsed.includes(req), ok = lvl >= req;
-      return `<a class="ov-case ${used ? 'used' : ok ? 'ready' : 'locked'}" href="#/rewards" title="${esc(CASE[id]?.name ?? '')}"><b>Lv ${req}</b><small>${used ? 'Claimed' : ok ? 'Ready' : 'Locked'}</small></a>`; }).join('')}</div>
+      return `<a class="ov-case ${used ? 'used' : ok ? 'ready' : 'locked'}" href="/rewards" title="${esc(CASE[id]?.name ?? '')}"><b>Lv ${req}</b><small>${used ? 'Claimed' : ok ? 'Ready' : 'Locked'}</small></a>`; }).join('')}</div>
 
     <h3 class="ov-h">Rewards</h3>
     <div class="ov-rewards">
-      <a class="ov-reward" href="#/rewards"><span class="ov-ic big">${icon('gift')}</span><small>Free coins</small><b>${coinWait <= 0 ? 'Ready to claim' : `In ${left(coinWait)}`}</b></a>
-      <a class="ov-reward" href="#/rewards"><span class="ov-ic big">${icon('cases')}</span><small>Daily crate</small><b>${dailyWait <= 0 ? 'Open now' : `In ${left(dailyWait)}`}</b></a>
-      <a class="ov-reward" href="#/rewards"><span class="ov-ic big">${icon('star')}</span><small>Rakeback ready</small><b>${money(Math.round((state.rakeback.instant + state.rakeback.daily + state.rakeback.weekly) * 100) / 100)}</b></a>
+      <a class="ov-reward" href="/rewards"><span class="ov-ic big">${icon('gift')}</span><small>Free coins</small><b>${coinWait <= 0 ? 'Ready to claim' : `In ${left(coinWait)}`}</b></a>
+      <a class="ov-reward" href="/rewards"><span class="ov-ic big">${icon('cases')}</span><small>Daily crate</small><b>${dailyWait <= 0 ? 'Open now' : `In ${left(dailyWait)}`}</b></a>
+      <a class="ov-reward" href="/rewards"><span class="ov-ic big">${icon('star')}</span><small>Rakeback ready</small><b>${money(Math.round((state.rakeback.instant + state.rakeback.daily + state.rakeback.weekly) * 100) / 100)}</b></a>
     </div>
 
     <h3 class="ov-h">Actions</h3>
@@ -85,7 +85,7 @@ export function renderOverview(pane: HTMLElement, ctx: PaneCtx, go: (tab: string
       ${wins.bestMulti ? `<div class="ov-win"><span class="ov-ic">${icon('bolt')}</span><span><b>Best multiplier: ${esc(wins.bestMulti.game)}</b><small>${fmt(wins.bestMulti.multi)}×</small></span>${money(wins.bestMulti.payout)}</div>` : ''}` : '<div class="ac-empty">No wins recorded yet.</div>'}</div>
 
     <h3 class="ov-h">Inventory</h3>
-    <div class="ac-card ac-split"><div><b>${state.inv.length} item${state.inv.length === 1 ? '' : 's'} worth ${money(invValue)}</b><p class="ac-note">Sell or keep what you unboxed. It is play money, so nothing can be withdrawn.</p></div><a class="btn btn-ghost" href="#/inventory">${icon('bag')} Open inventory</a></div>
+    <div class="ac-card ac-split"><div><b>${state.inv.length} item${state.inv.length === 1 ? '' : 's'} worth ${money(invValue)}</b><p class="ac-note">Sell or keep what you unboxed. It is play money, so nothing can be withdrawn.</p></div><a class="btn btn-ghost" href="/inventory">${icon('bag')} Open inventory</a></div>
 `;
 
   $$('[data-go]', pane).forEach((b: HTMLElement) => b.onclick = () => go(b.dataset.go as string));

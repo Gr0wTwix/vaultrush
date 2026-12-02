@@ -17,7 +17,7 @@ export function initChat(root) {
   root.innerHTML = `
     <div class="chat-head"><div class="chat-title">${icon('chat')} Chat</div><div class="online"><span class="live-dot"></span><b id="onlineCount">…</b> online</div></div>
     <div class="rain" id="rain" hidden></div>
-    <a class="pool-promo" href="#/double" id="poolPromo"><div><b>Triple Green</b><span>Here's your chance for the <b id="poolAmt"></b> pool!</span></div><span class="btn btn-primary btn-sm">Play Double</span></a>
+    <a class="pool-promo" href="/double" id="poolPromo"><div><b>Triple Green</b><span>Here's your chance for the <b id="poolAmt"></b> pool!</span></div><span class="btn btn-primary btn-sm">Play Double</span></a>
     <div class="chat-pin" id="chatPin" hidden></div>
     <div class="chat-msgs" id="chatMsgs"></div>
     <form class="chat-form" id="chatForm"><input id="chatInput" maxlength="140" placeholder="Say something…" autocomplete="off"><button class="btn btn-primary" type="submit">Send</button></form>`;

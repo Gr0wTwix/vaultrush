@@ -54,7 +54,7 @@ export function render(el) {
     <section class="panel dbl-head">
       <div class="dbl-title"><span class="dbl-badge">${icon('double')}</span><div><h1>Double</h1><span>Classic roulette</span></div></div>
       ${POT ? '<div class="dbl-pot"><span class="muted small">Triple Green pot</span><b id="pool"></b><div class="greens" id="streak" title="Green streak"></div></div>' : ''}
-      <div class="dbl-tools"><button class="icon-btn" id="dSound" aria-label="Toggle sound">${icon(state.muted ? 'mute' : 'sound')}</button><a class="icon-btn" href="#/fair" aria-label="Fairness">${icon('fair')}</a></div>
+      <div class="dbl-tools"><button class="icon-btn" id="dSound" aria-label="Toggle sound">${icon(state.muted ? 'mute' : 'sound')}</button><a class="icon-btn" href="/fair" aria-label="Fairness">${icon('fair')}</a></div>
     </section>
     <section class="panel dbl-main">
       <div class="dbl-rows">

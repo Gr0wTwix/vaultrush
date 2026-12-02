@@ -12,7 +12,7 @@ export interface Query { min?: number; max?: number; q?: string; dir?: 'asc' | '
 /** Weapon types, in the order the index numbers them. */
 export const TYPES = ['knife', 'gloves', 'rifle', 'sniper', 'smg', 'pistol', 'heavy', 'equipment'] as const;
 
-const DIR = 'catalogue/';
+const DIR = '/catalogue/';                                                // from the site root: pages have real addresses such as /case/starter
 const getJson = async (path: string): Promise<any> => {
   const r = await fetch(DIR + path, { cache: 'default' });
   if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);

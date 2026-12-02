@@ -83,7 +83,7 @@ describe('the cases and their pictures', () => {
   const NEW = ['duel', 'glockgal', 'silentclub', 'heavyduty', 'smgstorm', 'riflerush', 'fadeneon', 'dragons', 'akdynasty', 'm4legends', 'awpacademy', 'wrappedup', 'flipgut', 'hunters', 'driverseat', 'specialist', 'sportsclub',
     'bayonetclub', 'dopplerhall', 'crimsoncrown', 'legends', 'blackmarket', 'karambit', 'butterfly', 'millionaire'];
   it('has a picture file for every case, one each', () => {
-    for (const c of all) { expect(c.img, c.id).toBe(`assets/cases/${c.id}.webp`); expect(existsSync(`public/assets/cases/${c.id}.webp`), c.id).toBe(true); }
+    for (const c of all) { expect(c.img, c.id).toBe(`/assets/cases/${c.id}.webp`); expect(existsSync(`public/assets/cases/${c.id}.webp`), c.id).toBe(true); }
   });
   it('has the 25 high-stakes cases, each priced from 20 to 1,000 coins, cheapest to dearest in the order they are made', () => {
     expect(NEW).toHaveLength(25);
