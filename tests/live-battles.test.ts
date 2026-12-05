@@ -210,15 +210,13 @@ describe('the battle page header and pace', () => {
   });
 });
 
-describe('the VaultRush Spins label', () => {
-  it('shows on a battle with the option on (the default) and not when the creator switched it off', async () => {
+describe('the battle header', () => {
+  it('shows the mode and the speed only: no VaultRush Spins label and no hover text on the speed', async () => {
     srv.s.rows.push(battle({ seats: [seat('friend-uid', 'Nova'), null] }));
     await mount(); await drawn();
-    expect(el.querySelector('.bt-tags .vr-tag')).not.toBeNull();
-    leave?.(); leave = undefined; el.remove();
-    srv.s.rows.length = 0;
-    srv.s.rows.push(battle({ seats: [seat('friend-uid', 'Nova'), null], vr_spins: false }));
-    await mount(); await drawn();
     expect(el.querySelector('.bt-tags .vr-tag')).toBeNull();
+    const speed = el.querySelector('.bt-tags .speed-tag')!;
+    expect(speed.hasAttribute('data-tip')).toBe(false);
+    expect(speed.classList.contains('has-tip')).toBe(false);
   });
 });

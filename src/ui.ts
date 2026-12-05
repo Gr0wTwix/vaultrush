@@ -167,8 +167,10 @@ export const reelProgress = (t: number): number => {
 /** The VaultRush tile: what a reel lands on when a special drop is about to be revealed (VaultRush Spins, battles). */
 export const vrTileHtml = (): string => `<div class="reel-cell bare vr-cell"><div class="vr-tile" aria-label="VaultRush Spin"><img src="/brand/mark.svg" alt="" width="44" height="44"><svg class="vr-bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div></div>`;
 
-/** special: the winning tile is the VaultRush tile instead of the item (the item is revealed by a second spin afterwards). */
-export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true, exact = false, special = false } = {}) {
+/** special: the winning tile is the VaultRush tile instead of the item (the item is revealed by a second spin afterwards).
+ *  vrChance: VaultRush Spins is on; the special items (chance at or below this) pass by as VaultRush tiles, and about one tile in fifteen is one. */
+export const VR_STRIP_SHARE = 0.07;
+export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true, exact = false, special = false, vrChance = 0 } = {}) {
   const fillers = () => {
     const sum = pool.reduce((s, e) => s + e.weight, 0);
     let x = Math.random() * sum;
@@ -179,7 +181,9 @@ export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, tota
   // Near-miss tease: put a high-value item right next to the winner sometimes.
   if (Math.random() < 0.45 && pool.length > 1) list[winIndex + (Math.random() < 0.5 ? 1 : -1)] = pool[0].item;
 
-  host.innerHTML = `<div class="reel-strip">${list.map((it, i) => (special && i === winIndex ? vrTileHtml() : bare ? bareCell(it) : `<div class="reel-cell">${itemCard(it, { compact: true, eager: true })}</div>`)).join('')}</div><div class="reel-marker"></div>`;
+  const chanceOf = new Map<unknown, number>(pool.map(e => [e.item.id, Number(e.chance ?? 1)]));
+  const vrAt = (it, i: number): boolean => (i === winIndex ? special : vrChance > 0 && ((chanceOf.get(it.id) ?? 1) <= vrChance || Math.random() < VR_STRIP_SHARE));
+  host.innerHTML = `<div class="reel-strip">${list.map((it, i) => (vrAt(it, i) ? vrTileHtml() : bare ? bareCell(it) : `<div class="reel-cell">${itemCard(it, { compact: true, eager: true })}</div>`)).join('')}</div><div class="reel-marker"></div>`;
   host.classList.add('reel', axis === 'y' ? 'reel-y' : 'reel-x');
   host.classList.toggle('reel-bare', bare);
   host.classList.remove('settled');

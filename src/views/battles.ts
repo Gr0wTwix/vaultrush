@@ -499,7 +499,7 @@ function drawBattle(el, b) {
   el.innerHTML = `
     <div class="bt-top">
       <a class="back" href="/battles">← Back to battles</a>
-      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag has-tip" tabindex="0" data-tip="The speed was set when the battle was created and stays the same for everyone until it ends">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span>${b.vrSpins !== false ? `<span class="tag vr-tag has-tip" tabindex="0" data-tip="${esc(VR_TIP)}">${icon('bolt')} VaultRush Spins</span>` : ''}</div></div>
+      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span></div></div>
       <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
     </div>
     <div class="bt-sub">
@@ -535,7 +535,8 @@ function drawBattle(el, b) {
   const SPD = reduced ? 'turbo' : speedOf(b.speed);
 
   // ---- VaultRush Spins: the tile grows and charges, bursts open, then a second spin with lightning reveals the special drop ----
-  const VR_CHARGE = { normal: 1300, fast: 950, turbo: 600 };
+  // Always at the Normal pace, whatever the battle's speed: the reveal is the moment to watch.
+  const VR_CHARGE = 1300, VR_BURST = 380, VR_SPIN = Math.round(SPEEDS.normal * 0.7), VR_AFTER = 650;
   const colEl = (p: number): HTMLElement => $(`.bt-reel[data-p="${p}"]`, el);
   const sparks = (col: HTMLElement): void => {
     const layer = document.createElement('div'); layer.className = 'vr-sparks'; layer.setAttribute('aria-hidden', 'true');
@@ -544,25 +545,26 @@ function drawBattle(el, b) {
   };
   const LIGHTNING = '<div class="vr-lightning" aria-hidden="true"><svg viewBox="0 0 100 400" preserveAspectRatio="none"><path class="b1" d="M52 0 L40 64 L60 104 L38 176 L64 226 L42 300 L58 344 L48 400"/><path class="b2" d="M30 0 L44 52 L26 120 L48 168 L30 236 L52 292 L34 360 L42 400"/><path class="b3" d="M74 0 L62 80 L80 136 L60 208 L78 260 L64 330 L72 400"/></svg></div>';
   async function vrReveal(cols: number[], c, r: number, live: () => boolean): Promise<void> {
-    const charge = VR_CHARGE[SPD];
+    const charge = VR_CHARGE;
     b.players.forEach((_, p) => colEl(p).classList.toggle('vr-waiting', !cols.includes(p)));
     cols.forEach(p => { const col = colEl(p); col.style.setProperty('--vr-ms', `${charge}ms`); col.classList.add('vr-charging'); });
     await sleep(charge);
     if (!live()) return;
     cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-charging'); col.classList.add('vr-burst'); sparks(col); });
     sfx.boom();
-    await sleep(SPD === 'turbo' ? 220 : 380);
+    await sleep(VR_BURST);
     if (!live()) return;
     const pool = c.entries.filter(e => e.chance <= VR_CHANCE);
-    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-burst'); col.classList.add('vr-spinning'); col.insertAdjacentHTML('beforeend', LIGHTNING); });
-    const dur = Math.round(SPEEDS[SPD] * 0.7);
+    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-burst'); col.classList.add('vr-spinning'); });
     await preloadImages(pool.map(e => e.item));
-    await Promise.all(cols.map(p => spinReel($(`#reel${p}`, el), pool.length ? pool : c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 34, winIndex: 28, sound: p === mi() || (mi() < 0 && p === cols[0]), exact: true })));
+    const runs = cols.map(p => spinReel($(`#reel${p}`, el), pool.length ? pool : c.entries, b.results[p][r], { axis: 'y', duration: VR_SPIN, total: 34, winIndex: 28, sound: p === mi() || (mi() < 0 && p === cols[0]), exact: true }));
+    cols.forEach(p => $(`#reel${p}`, el).insertAdjacentHTML('afterbegin', LIGHTNING));   // behind the items: first in the reel, under the strip
+    await Promise.all(runs);
     if (!live()) return;
     cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-spinning'); col.querySelector('.vr-lightning')?.remove(); col.classList.add('vr-landed'); burstOver(col, PCOLORS[p]); setTimeout(() => col.classList.remove('vr-landed'), 1800); });
     sfx.big();
     b.players.forEach((_, p) => colEl(p).classList.remove('vr-waiting'));
-    await sleep(SPD === 'turbo' ? 300 : 650);
+    await sleep(VR_AFTER);
   }
 
   // Click any case in the round strip to see what's inside it.
@@ -757,7 +759,7 @@ function drawBattle(el, b) {
       const dur = Math.round(SPEEDS[SPD] * 0.6);
       const special = b.players.map((_, p) => b.vrSpins !== false && (c.entries.find(e => e.item.id === b.results[p][r].id)?.chance ?? 1) <= VR_CHANCE);
       await preloadImages(c.entries.map(e => e.item));                  // the reels start with every picture in place
-      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi(), exact: true, special: special[p] })));
+      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi(), exact: true, special: special[p], vrChance: b.vrSpins !== false ? VR_CHANCE : 0 })));
       if (!live()) return;
       if (special.some(Boolean)) {                                       // VaultRush Spins: the special pulls are revealed by a second spin
         await vrReveal(b.players.map((_, p) => p).filter(p => special[p]), c, r, live);

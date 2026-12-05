@@ -27,6 +27,19 @@ describe('the VaultRush tile', () => {
     expect(cells[15]!.classList.contains('reel-won')).toBe(true);
     expect(vrTileHtml()).toContain('/brand/mark.svg');
   });
+  it('with the option on, the special items passing by show as VaultRush tiles, but a normal pull never lands on one', async () => {
+    const host = document.createElement('div'); document.body.append(host);
+    const all = CASES[0]!.entries, rare = { ...all[0]!, chance: 0.005, weight: 0.005 }, common = { ...all[all.length - 1]!, chance: 0.995, weight: 0.995 };
+    const rnd = vi.spyOn(Math, 'random').mockReturnValue(0.001);   // every filler draws the rare item
+    let done = spinReel(host, [rare, common], common.item, { axis: 'y', duration: 50, total: 20, winIndex: 15, sound: false, exact: true, vrChance: VR_CHANCE });
+    expect(host.querySelectorAll('.vr-cell')).toHaveLength(19);
+    expect(host.querySelectorAll('.reel-cell')[15]!.classList.contains('vr-cell')).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000); await done;
+    done = spinReel(host, [rare, common], common.item, { axis: 'y', duration: 50, total: 20, winIndex: 15, sound: false, exact: true });
+    expect(host.querySelectorAll('.vr-cell')).toHaveLength(0);                                        // option off: plain items
+    await vi.advanceTimersByTimeAsync(2000); await done;
+    rnd.mockRestore();
+  });
   it('a special drop is one with a chance of 1% or less', () => {
     expect(VR_CHANCE).toBe(0.01);
     expect(CASES.some(c => c.entries.some(e => e.chance <= VR_CHANCE))).toBe(true);
