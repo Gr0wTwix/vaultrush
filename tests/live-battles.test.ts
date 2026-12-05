@@ -209,3 +209,16 @@ describe('the battle page header and pace', () => {
     expect(el.querySelector('#bStatus')!.textContent).toBe('');
   });
 });
+
+describe('the VaultRush Spins label', () => {
+  it('shows on a battle with the option on (the default) and not when the creator switched it off', async () => {
+    srv.s.rows.push(battle({ seats: [seat('friend-uid', 'Nova'), null] }));
+    await mount(); await drawn();
+    expect(el.querySelector('.bt-tags .vr-tag')).not.toBeNull();
+    leave?.(); leave = undefined; el.remove();
+    srv.s.rows.length = 0;
+    srv.s.rows.push(battle({ seats: [seat('friend-uid', 'Nova'), null], vr_spins: false }));
+    await mount(); await drawn();
+    expect(el.querySelector('.bt-tags .vr-tag')).toBeNull();
+  });
+});

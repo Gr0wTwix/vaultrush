@@ -49,12 +49,16 @@ const speedOf = (s): 'normal' | 'fast' | 'turbo' => (s === 'fast' || s === 'turb
 /** A mode label that explains the mode when you hover over it (or focus it). */
 export const modeTag = (mode: string): string => `<span class="tag ${esc(mode)} has-tip" tabindex="0" data-tip="${esc(MODES[mode]?.desc ?? '')}">${esc(MODES[mode]?.label ?? mode)}</span>`;
 
-async function createBattle(ids, format, mode, preBots = [], speed = state.speed) {
+/** VaultRush Spins: an item with a chance of at most 1% in its case is a special drop, revealed by a second spin (presentation only). */
+export const VR_CHANCE = 0.01;
+const VR_TIP = 'VaultRush Spins: a special drop (1% chance or less) lands on a VaultRush tile, which bursts open, and a second spin reveals it. Only how it is shown: the item is already decided by the seed.';
+
+async function createBattle(ids, format, mode, preBots = [], speed = state.speed, vrSpins = state.ui.vrSpins !== false) {
   const cost = costOf(ids);
   if (!debit(cost)) { toast(debitError(cost), 'error'); return null; }
   sfx.click();
   if (isLive()) {
-    try { const r = await createLiveBattle(ids, format, mode, speedOf(speed)); return { id: r.id }; }
+    try { const r = await createLiveBattle(ids, format, mode, speedOf(speed), vrSpins); return { id: r.id }; }
     catch (e) { credit(cost); toast(e instanceof Error ? e.message : 'Could not create the battle', 'error'); return null; }
   }
   const size = FORMATS[format].size;
@@ -70,7 +74,7 @@ async function createBattle(ids, format, mode, preBots = [], speed = state.speed
   const id = `b${seq++}`;
   // Seats taken by lobby bots are already filled; the rest wait until you "Call bot".
   const joined = players.map((_, i) => i === 0 || i <= preBots.length);
-  const b = { id, ids, format, mode, speed: speedOf(speed), players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false, viewers: 1 + Math.floor(Math.random() * 9) };
+  const b = { id, ids, format, mode, speed: speedOf(speed), vrSpins, players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false, viewers: 1 + Math.floor(Math.random() * 9) };
   annotate(entry, `${FORMATS[format].label} ${MODES[mode].label}: totals ${outcome.totals.map(fmt).join(' / ')}; winner(s) ${outcome.winners.map(i => players[i].name).join(', ')}`, `${tickets.flat().join(',')}|${floats[floats.length - 1].toFixed(6)}`);
   battles.set(id, b);
   return b;
@@ -95,7 +99,7 @@ const validBattle = (r: LiveBattle): boolean => !!FORMATS[r.format] && !!MODES[r
 function toBattle(r: LiveBattle): any {
   const me = liveMe();
   return {
-    live: true, id: r.id, ids: [...r.case_ids], format: r.format, mode: r.mode, speed: speedOf(r.speed), cost: costOf(r.case_ids), hash: r.server_hash, clientSeed: r.client_seed,
+    live: true, id: r.id, ids: [...r.case_ids], format: r.format, mode: r.mode, speed: speedOf(r.speed), vrSpins: r.vr_spins !== false, cost: costOf(r.case_ids), hash: r.server_hash, clientSeed: r.client_seed,
     players: r.seats.map(x => (x ? { name: x.name, bot: x.bot, uid: x.uid } : { name: '', bot: false, uid: null })),
     joined: r.seats.map(Boolean), me: r.seats.findIndex(x => !!x && x.uid === me), isCreator: r.creator === me,
     running: r.status === 'running', started: false, cancelled: r.status === 'cancelled', credited: false, viewers: r.seats.filter(Boolean).length,
@@ -179,7 +183,7 @@ export function renderCreate(el) {
       </div>
       <div class="bt2-bar">
         <div class="bt2-sum" id="sum"></div>
-        <div class="bt2-go"><div class="bt2-speed" title="The battle keeps this speed from the first case to the last, the same for every player"><span class="muted small">Speed</span>${speedSeg(state.speed)}</div><button class="btn btn-primary btn-lg" id="createBtn" data-needs-auth="battle"></button></div>
+        <div class="bt2-go"><label class="bt2-vr has-tip" data-tip="${esc(VR_TIP)}"><input type="checkbox" id="vrSpins" ${state.ui.vrSpins !== false ? 'checked' : ''}><span class="bt2-vr-sw" aria-hidden="true"></span>${icon('bolt')} VaultRush Spins</label><div class="bt2-speed" title="The battle keeps this speed from the first case to the last, the same for every player"><span class="muted small">Speed</span>${speedSeg(state.speed)}</div><button class="btn btn-primary btn-lg" id="createBtn" data-needs-auth="battle"></button></div>
       </div>
     </section>`;
 
@@ -267,6 +271,8 @@ export function renderCreate(el) {
     sync(); sfx.click(); drawPicked();
   };
   $$('.speed-seg button', el).forEach(b => b.onclick = () => { state.speed = b.dataset.speed; save(); $$('.speed-seg button', el).forEach(x => x.classList.toggle('active', x === b)); });
+  const vrBox = $('#vrSpins', el) as HTMLInputElement | null;            // VaultRush Spins: remembered for the next battle
+  if (vrBox) vrBox.onchange = () => { state.ui.vrSpins = vrBox.checked; save(); };
 
   /** "Add cases" picker: search, sort, max-price filter and +/- quantities, like the reference sites. */
   function openPicker() {
@@ -493,7 +499,7 @@ function drawBattle(el, b) {
   el.innerHTML = `
     <div class="bt-top">
       <a class="back" href="/battles">← Back to battles</a>
-      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag has-tip" tabindex="0" data-tip="The speed was set when the battle was created and stays the same for everyone until it ends">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span></div></div>
+      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag has-tip" tabindex="0" data-tip="The speed was set when the battle was created and stays the same for everyone until it ends">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span>${b.vrSpins !== false ? `<span class="tag vr-tag has-tip" tabindex="0" data-tip="${esc(VR_TIP)}">${icon('bolt')} VaultRush Spins</span>` : ''}</div></div>
       <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
     </div>
     <div class="bt-sub">
@@ -527,6 +533,37 @@ function drawBattle(el, b) {
   // The battle's own pace; only someone whose system asks for less motion sees the quickest one.
   const reduced = (() => { try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
   const SPD = reduced ? 'turbo' : speedOf(b.speed);
+
+  // ---- VaultRush Spins: the tile grows and charges, bursts open, then a second spin with lightning reveals the special drop ----
+  const VR_CHARGE = { normal: 1300, fast: 950, turbo: 600 };
+  const colEl = (p: number): HTMLElement => $(`.bt-reel[data-p="${p}"]`, el);
+  const sparks = (col: HTMLElement): void => {
+    const layer = document.createElement('div'); layer.className = 'vr-sparks'; layer.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 22; i++) { const s = document.createElement('i'); s.style.setProperty('--a', `${Math.round(Math.random() * 360)}deg`); s.style.setProperty('--d', `${70 + Math.round(Math.random() * 90)}px`); s.style.setProperty('--t', `${420 + Math.round(Math.random() * 380)}ms`); layer.append(s); }
+    col.append(layer); setTimeout(() => layer.remove(), 1000);
+  };
+  const LIGHTNING = '<div class="vr-lightning" aria-hidden="true"><svg viewBox="0 0 100 400" preserveAspectRatio="none"><path class="b1" d="M52 0 L40 64 L60 104 L38 176 L64 226 L42 300 L58 344 L48 400"/><path class="b2" d="M30 0 L44 52 L26 120 L48 168 L30 236 L52 292 L34 360 L42 400"/><path class="b3" d="M74 0 L62 80 L80 136 L60 208 L78 260 L64 330 L72 400"/></svg></div>';
+  async function vrReveal(cols: number[], c, r: number, live: () => boolean): Promise<void> {
+    const charge = VR_CHARGE[SPD];
+    b.players.forEach((_, p) => colEl(p).classList.toggle('vr-waiting', !cols.includes(p)));
+    cols.forEach(p => { const col = colEl(p); col.style.setProperty('--vr-ms', `${charge}ms`); col.classList.add('vr-charging'); });
+    await sleep(charge);
+    if (!live()) return;
+    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-charging'); col.classList.add('vr-burst'); sparks(col); });
+    sfx.boom();
+    await sleep(SPD === 'turbo' ? 220 : 380);
+    if (!live()) return;
+    const pool = c.entries.filter(e => e.chance <= VR_CHANCE);
+    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-burst'); col.classList.add('vr-spinning'); col.insertAdjacentHTML('beforeend', LIGHTNING); });
+    const dur = Math.round(SPEEDS[SPD] * 0.7);
+    await preloadImages(pool.map(e => e.item));
+    await Promise.all(cols.map(p => spinReel($(`#reel${p}`, el), pool.length ? pool : c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 34, winIndex: 28, sound: p === mi() || (mi() < 0 && p === cols[0]), exact: true })));
+    if (!live()) return;
+    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-spinning'); col.querySelector('.vr-lightning')?.remove(); col.classList.add('vr-landed'); burstOver(col, PCOLORS[p]); setTimeout(() => col.classList.remove('vr-landed'), 1800); });
+    sfx.big();
+    b.players.forEach((_, p) => colEl(p).classList.remove('vr-waiting'));
+    await sleep(SPD === 'turbo' ? 300 : 650);
+  }
 
   // Click any case in the round strip to see what's inside it.
   $$('#roundCases .mini-case', el).forEach(m => m.onclick = () => {
@@ -718,9 +755,14 @@ function drawBattle(el, b) {
       b.players.forEach((_, p) => $(`#slot${p}_${r}`, el).classList.add('active'));
       $('#bStatus', el).textContent = `${replay ? 'Replay · ' : ''}Round ${r + 1} of ${b.ids.length}`;
       const dur = Math.round(SPEEDS[SPD] * 0.6);
+      const special = b.players.map((_, p) => b.vrSpins !== false && (c.entries.find(e => e.item.id === b.results[p][r].id)?.chance ?? 1) <= VR_CHANCE);
       await preloadImages(c.entries.map(e => e.item));                  // the reels start with every picture in place
-      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi(), exact: true })));
+      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi(), exact: true, special: special[p] })));
       if (!live()) return;
+      if (special.some(Boolean)) {                                       // VaultRush Spins: the special pulls are revealed by a second spin
+        await vrReveal(b.players.map((_, p) => p).filter(p => special[p]), c, r, live);
+        if (!live()) return;
+      }
       const top = Math.max(...b.players.map((_, p) => b.results[p][r].value));
       b.players.forEach((_, p) => {
         const it = b.results[p][r];
@@ -729,7 +771,7 @@ function drawBattle(el, b) {
         $(`#tot${p}`, el).innerHTML = money(running[p]);
         // Fill this round's slot with the item (fixed grid: nothing shifts or overlaps).
         const s = $(`#slot${p}_${r}`, el);
-        s.className = 'slot filled';
+        s.className = `slot filled${special[p] ? ' vr' : ''}`;
         s.style.setProperty('--rc', RARITY[it.rarity].color);
         const odds = c.entries.find(e => e.item.id === it.id)?.chance;          // the chance of this pull, shown on the card (idea from Chicken.gg)
         s.innerHTML = `<span class="slot-n">#${r + 1}</span>${odds != null ? `<span class="slot-odds" title="Chance of this item in ${esc(c.name)}">${(odds * 100).toFixed(odds < 0.01 ? 3 : 2)}%</span>` : ''}${itemArt(it)}<b class="slot-name">${esc(it.skin)}</b>${money(it.value)}`;
@@ -775,10 +817,10 @@ function drawBattle(el, b) {
       ${canUpgrade ? `<button class="btn btn-cash" id="upWin">${icon('upgrade')} Upgrade win</button>` : ''}
       <button class="btn btn-primary" id="rematch" data-needs-auth="battle">Recreate ${money(b.cost)}</button></div>`);
     $('#replay', el).onclick = () => play(true);
-    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; state.speed = speedOf(b.speed); save(); go('/battles/create'); };
+    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; state.speed = speedOf(b.speed); state.ui.vrSpins = b.vrSpins !== false; save(); go('/battles/create'); };
     if (canUpgrade) $('#upWin', el).onclick = () => { handoff.upgradeCoins = share; go('/upgrade'); };
     $('#rematch', el).onclick = async () => {
-      const nb = await createBattle(b.ids, b.format, b.mode, b.live ? [] : b.players.filter(p => p.bot).map(p => p.name), speedOf(b.speed));
+      const nb = await createBattle(b.ids, b.format, b.mode, b.live ? [] : b.players.filter(p => p.bot).map(p => p.name), speedOf(b.speed), b.vrSpins !== false);
       if (nb) go(`/battle/${nb.id}`);
     };
   };

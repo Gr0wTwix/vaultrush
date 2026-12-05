@@ -164,7 +164,11 @@ export const reelProgress = (t: number): number => {
 
 /** exact: the winning tile stops dead centre, so side-by-side reels (battles) land in one straight row, and the strip runs a touch past the
  *  centre and eases back (settle) instead of stopping at a random point. Case opening keeps the slightly off-centre stop of a real reel. */
-export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true, exact = false } = {}) {
+/** The VaultRush tile: what a reel lands on when a special drop is about to be revealed (VaultRush Spins, battles). */
+export const vrTileHtml = (): string => `<div class="reel-cell bare vr-cell"><div class="vr-tile" aria-label="VaultRush Spin"><img src="/brand/mark.svg" alt="" width="44" height="44"><svg class="vr-bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div></div>`;
+
+/** special: the winning tile is the VaultRush tile instead of the item (the item is revealed by a second spin afterwards). */
+export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true, exact = false, special = false } = {}) {
   const fillers = () => {
     const sum = pool.reduce((s, e) => s + e.weight, 0);
     let x = Math.random() * sum;
@@ -175,7 +179,7 @@ export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, tota
   // Near-miss tease: put a high-value item right next to the winner sometimes.
   if (Math.random() < 0.45 && pool.length > 1) list[winIndex + (Math.random() < 0.5 ? 1 : -1)] = pool[0].item;
 
-  host.innerHTML = `<div class="reel-strip">${list.map(it => (bare ? bareCell(it) : `<div class="reel-cell">${itemCard(it, { compact: true, eager: true })}</div>`)).join('')}</div><div class="reel-marker"></div>`;
+  host.innerHTML = `<div class="reel-strip">${list.map((it, i) => (special && i === winIndex ? vrTileHtml() : bare ? bareCell(it) : `<div class="reel-cell">${itemCard(it, { compact: true, eager: true })}</div>`)).join('')}</div><div class="reel-marker"></div>`;
   host.classList.add('reel', axis === 'y' ? 'reel-y' : 'reel-x');
   host.classList.toggle('reel-bare', bare);
   host.classList.remove('settled');

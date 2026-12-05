@@ -907,3 +907,65 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
   width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: #0b1120; border: 1px solid var(--line2); color: var(--text);
   font: 500 12px/1.4 var(--body); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.5); pointer-events: none; }
 .has-tip[data-tip=""]::after { display: none; }
+
+/* ---------- VaultRush Spins: a special drop lands on a VaultRush tile, bursts open, and a second spin with lightning reveals it ---------- */
+.tag.vr-tag { display: inline-flex; align-items: center; gap: 4px; background: rgba(198,255,61,.14); color: var(--accent); }
+.tag.vr-tag .icon { width: 12px; height: 12px; }
+.bt2-vr { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: 700 13px var(--display); color: var(--accent); white-space: nowrap; }
+.bt2-vr input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bt2-vr .icon { width: 14px; height: 14px; }
+.bt2-vr-sw { position: relative; width: 34px; height: 20px; border-radius: 20px; background: var(--panel3); border: 1px solid var(--line2); transition: background .2s; flex: none; }
+.bt2-vr-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.bt2-vr input:checked + .bt2-vr-sw { background: rgba(198,255,61,.25); border-color: var(--accent); }
+.bt2-vr input:checked + .bt2-vr-sw::after { transform: translateX(14px); background: var(--accent); }
+.bt2-vr input:focus-visible + .bt2-vr-sw { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bt2-vr:not(:has(input:checked)) { color: var(--muted); }
+
+.vr-cell { display: flex; align-items: center; justify-content: center; }
+.vr-tile { position: relative; width: 76px; height: 76px; border-radius: 18px; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, rgba(198,255,61,.35), rgba(198,255,61,.06) 60%), linear-gradient(160deg, #1c2a12, #0d150a);
+  border: 2px solid rgba(198,255,61,.75); box-shadow: 0 0 24px rgba(198,255,61,.45), inset 0 0 18px rgba(198,255,61,.25); }
+.vr-tile img { width: 44px; height: 44px; filter: drop-shadow(0 0 8px rgba(198,255,61,.8)); }
+.vr-bolt { position: absolute; right: -8px; top: -8px; width: 26px; height: 26px; fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+.reel-bare.settled .vr-cell.reel-won { opacity: 1; }
+/* 1. charge: the tile grows to about twice its size, then shakes with a light building inside */
+.vr-charging .reel-won .vr-tile { animation: vrGrow var(--vr-ms, 1300ms) cubic-bezier(.2,.9,.3,1) forwards; }
+.vr-charging .reel-won .vr-tile::after { content: ''; position: absolute; inset: -6px; border-radius: 22px; background: radial-gradient(circle, rgba(255,255,255,.95), rgba(198,255,61,.6) 35%, transparent 70%); opacity: 0; animation: vrLight var(--vr-ms, 1300ms) ease-in forwards; }
+@keyframes vrGrow {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.85); }
+  55% { transform: scale(1.85) rotate(-4deg); } 62% { transform: scale(1.88) rotate(4deg); } 69% { transform: scale(1.9) rotate(-5deg); }
+  76% { transform: scale(1.92) rotate(5deg); } 83% { transform: scale(1.95) rotate(-6deg); } 90% { transform: scale(1.98) rotate(6deg); }
+  100% { transform: scale(2.05) rotate(0); }
+}
+@keyframes vrLight { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+/* 2. burst: a white flash, the tile pops, sparks fly out of the column centre */
+.vr-burst .reel-won .vr-tile { animation: vrPop .38s ease-out forwards; }
+@keyframes vrPop { from { transform: scale(2.05); opacity: 1; filter: brightness(2.5); } to { transform: scale(2.8); opacity: 0; filter: brightness(4); } }
+.vr-burst::after { content: ''; position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; border-radius: 50%; pointer-events: none; z-index: 5;
+  background: radial-gradient(circle, rgba(255,255,255,.95), rgba(255,200,80,.7) 30%, rgba(255,120,40,.25) 55%, transparent 70%); animation: vrFlash .4s ease-out forwards; }
+@keyframes vrFlash { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.vr-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 6; pointer-events: none; }
+.vr-sparks i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #ffd36b; box-shadow: 0 0 8px #ff9a3d, 0 0 14px #ffd36b;
+  animation: vrSpark var(--t, 600ms) cubic-bezier(.1,.7,.3,1) forwards; }
+.vr-sparks i:nth-child(3n) { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+@keyframes vrSpark { from { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateX(var(--d)) scale(.2); opacity: 0; } }
+/* 3. the reveal spin: lightning down the column, an electric edge, the other columns wait dimmed */
+.bt-reel.vr-waiting .reel-host { opacity: .35; filter: saturate(.5); transition: opacity .3s, filter .3s; }
+.bt-reel.vr-spinning { box-shadow: inset 0 0 0 1px rgba(198,255,61,.55), inset 0 0 36px rgba(198,255,61,.22); border-radius: 12px; animation: vrEdge .5s steps(2) infinite; }
+@keyframes vrEdge { 50% { box-shadow: inset 0 0 0 1px rgba(198,255,61,.9), inset 0 0 52px rgba(198,255,61,.34); } }
+.vr-lightning { position: absolute; inset: 0; z-index: 4; pointer-events: none; mix-blend-mode: screen; }
+.vr-lightning svg { width: 100%; height: 100%; }
+.vr-lightning path { fill: none; stroke: #f4ffd6; stroke-width: 2.8; stroke-linejoin: bevel; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px var(--accent)) drop-shadow(0 0 18px var(--accent)); opacity: 0; }
+.vr-lightning::before { content: ""; position: absolute; inset: 0; border-radius: 12px; background: radial-gradient(ellipse at center, rgba(198,255,61,.32), transparent 70%); opacity: 0; animation: vrFlicker .6s steps(1) infinite; }
+@keyframes vrFlicker { 0% { opacity: .9; } 10% { opacity: .25; } 18% { opacity: .75; } 30%, 100% { opacity: 0; } }
+.vr-lightning .b1 { animation: vrBolt .6s steps(1) infinite; }
+.vr-lightning .b2 { animation: vrBolt .6s steps(1) .2s infinite; }
+.vr-lightning .b3 { animation: vrBolt .6s steps(1) .4s infinite; }
+@keyframes vrBolt { 0% { opacity: 1; } 10% { opacity: .3; } 18% { opacity: 1; } 34%, 100% { opacity: 0; } }
+/* 4. landed: a strong glow on the revealed drop */
+.bt-reel.vr-landed .reel-won .item-art { filter: drop-shadow(0 0 14px var(--accent)) drop-shadow(0 0 26px rgba(198,255,61,.6)); }
+.bt-reel.vr-landed .reel-won .bare-glow { background: radial-gradient(ellipse at center, rgba(198,255,61,.55), transparent 72%); }
+.slot.filled.vr { box-shadow: 0 0 0 1px var(--accent), 0 0 18px -4px var(--accent); }
+.slot.filled.vr::after { content: '⚡'; position: absolute; top: 4px; right: 6px; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .vr-lightning, .vr-sparks { display: none; } }

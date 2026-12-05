@@ -15,7 +15,7 @@ An original skin-game site: case opening, case battles, Crash, Double, Plinko, M
 
 **Games**
 - **Cases**: 50 cases built from 14,411 real CS2 skins, open 1 to 6 at once, a normal and a fast spin, ticket ranges shown for every item.
-- **Case battles**: 6 formats (including 2v2 and 3v3), 7 modes, house bots to fill seats.
+- **Case battles**: 6 formats (including 2v2 and 3v3), 7 modes, house bots to fill seats, a fixed speed per battle and VaultRush Spins (special drops of 1% or less are revealed by a second spin with lightning).
 - **Crash** with partial cash-outs and auto cash-out, **Double** (with a Triple Green pot in browser-only play), **Plinko** (3 risks, 8 to 16 rows), **Mines** (4×4 to 8×8), **Coinflip** and **Upgrade** (under/over, any skin as the target).
 
 **Fairness**
@@ -57,7 +57,7 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 ## Tech stack
 
 - **TypeScript** with **Vite**, no UI framework: each page is a plain module that renders into the document.
-- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 40 SQL migration files.
+- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 41 SQL migration files.
 - **Vitest** with happy-dom for the pages, PGlite to run every migration in an in-process Postgres, and **Playwright** for page checks in a real browser.
 - Every page has its own address (`/crash`, `/case/starter`) and its code loads when the page is first opened; fonts are served by the site itself.
 - Hosted as two static sites on **Vercel** (game and admin), each with its own strict security headers.

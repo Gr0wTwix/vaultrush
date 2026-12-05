@@ -14,7 +14,7 @@ const P2 = '88888888-8888-4888-8888-888888888888';
 const MIGRATIONS = ['0001_core', '0002_live', '0003_live_erasure', '0004_claims_bots_caps', '0005_rounds', '0006_admin', '0007_site_controls', '0008_wallet', '0009_catalogue',
   '0010_solo_games', '0011_live_wallet', '0012_rewards', '0013_crash_pace', ...realItemMigrations(), '0016_ops_events', '0017_bet_caps', '0018_server_limits', '0019_admin_wallet', '0020_rate_limits',
   '0021_admin_control', '0022_catalogue_editor', '0023_rewards_admin', '0024_events', '0025_game_settings', '0026_compliance', '0027_fairness_economy', '0028_risk_analytics', '0029_legal', '0030_system',
-  '0031_dev_tools', '0032_health_rounds', '0033_public_live', '0034_boot_and_signals', '0035_social', '0036_battle_speed'];
+  '0031_dev_tools', '0032_health_rounds', '0033_public_live', '0034_boot_and_signals', '0035_social', '0036_battle_speed', '0037_vaultrush_spins'];
 let db: PGlite;
 
 const PRELUDE = `
@@ -177,5 +177,20 @@ describe('the speed of a battle (0036)', () => {
     await sql('update public.live_battles set player_ids = array[$1::uuid, $2::uuid] where id = $3', [P1, P2, battleId]);
     await fails(rpc(P1, 'set_battle_speed', [battleId, 'fast']), 'battle_not_open');   // someone joined: the pace is fixed
     await fails(rpc(null, 'set_battle_speed', [battleId, 'fast']), 'permission denied');
+  });
+});
+
+describe('the VaultRush Spins option (0037)', () => {
+  it('is on by default; only the creator can change it, only before anyone joins; visitors see it', async () => {
+    const id = (await sql(`insert into public.live_battles (creator, case_ids, format, mode, seats, player_ids, server_hash, client_seed)
+      values ($1::uuid, '{starter}', '1v1', 'normal', jsonb_build_array(jsonb_build_object('uid', $2::text, 'name', 'Nova', 'bot', false), null), array[$1::uuid], repeat('c', 64), 'cs')
+      returning id`, [P1, P1]))[0].id;
+    expect((await rpc(null, 'public_live_battle', [id])).vr_spins).toBe(true);
+    await fails(rpc(P2, 'set_battle_spins', [id, false]), 'not_your_battle');
+    expect(await rpc(P1, 'set_battle_spins', [id, false])).toBe(false);
+    expect((await rpc(null, 'public_live_battle', [id])).vr_spins).toBe(false);
+    await sql('update public.live_battles set player_ids = array[$1::uuid, $2::uuid] where id = $3', [P1, P2, id]);
+    await fails(rpc(P1, 'set_battle_spins', [id, true]), 'battle_not_open');
+    await fails(rpc(null, 'set_battle_spins', [id, true]), 'permission denied');
   });
 });

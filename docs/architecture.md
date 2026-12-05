@@ -74,6 +74,7 @@ supabase/
   migrations/0017_bet_caps.sql   verification only above 10,000 coins: stake caps 10,000 / 25,000 / 50,000 and the live games' limit 50,000; see compliance.md
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
   migrations/0036_battle_speed.sql  a live battle's speed, fixed by its creator before anyone joins
+  migrations/0037_vaultrush_spins.sql  the VaultRush Spins option of a live battle (on by default)
   migrations/0035_social.sql  player cards, rare drops announced in the chat, battles shared to the chat, privacy settings on the server
   migrations/0034_boot_and_signals.sql  boot_public(): the six start-up answers in one call; empty change signals on the private topic 'public-signals' for visitors
   migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
