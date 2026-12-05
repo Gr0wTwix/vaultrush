@@ -121,7 +121,7 @@ export function render(el) {
 
   // ---- list rendering -------------------------------------------------------------------------------
   const seat = (p, side, g) => p
-    ? `<div class="cf-seat ${g.winner && g.winner === p.name ? 'won' : g.winner ? 'lost' : ''}">${avatar(p.name, 34)}${sideChip(side, 18)}<span class="cf-name">${esc(p.name)}</span></div>`
+    ? `<div class="cf-seat ${g.winner && g.winner === p.name ? 'won' : g.winner ? 'lost' : ''}">${avatar(p.name, 34)}${sideChip(side, 18)}<span class="cf-name"${p.bot ? '' : ` data-player="${esc(p.name)}"`}>${esc(p.name)}</span></div>`
     : `<div class="cf-seat empty"><span class="cf-ghost">${sideChip(side, 18)}</span><span class="cf-name muted">Waiting…</span></div>`;
   const row = g => {
     const mineIn = g.mine;

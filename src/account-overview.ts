@@ -11,6 +11,7 @@ import type { PaneCtx } from './account-rg.js';
 import { $, $$, avatar, esc, fmt, icon, money, toast } from './ui.js';
 import { sfx } from './sfx.js';
 import { applyUi } from './account.js';
+import { setPrivacy } from './player-card.js';
 
 const when = (t: number): string => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const left = (ms: number): string => { const m = Math.max(0, Math.ceil(ms / 60_000)); return m >= 120 ? `${Math.floor(m / 60)} h` : `${m} min`; };
@@ -91,7 +92,7 @@ export function renderOverview(pane: HTMLElement, ctx: PaneCtx, go: (tab: string
   $$('[data-go]', pane).forEach((b: HTMLElement) => b.onclick = () => go(b.dataset.go as string));
   $$('.ac-split a, .ov-reward, .ov-case', pane).forEach((a: HTMLElement) => a.addEventListener('click', () => ctx.close()));
   const flip = (id: string, fn: (on: boolean) => void): void => { ($('#' + id, pane) as HTMLInputElement).onchange = e => { fn((e.target as HTMLInputElement).checked); save(); applyUi(); sfx.click(); ctx.rerender(); }; };
-  flip('ovAnon', on => { state.ui.anonymous = on; });
+  flip('ovAnon', on => { void setPrivacy({ anonymous: on }); });
   flip('ovSnd', on => { state.muted = !on; const b = $('#muteBtn'); if (b) b.innerHTML = icon(state.muted ? 'mute' : 'sound'); });
   flip('ovFx', on => { state.ui.fx = on; });
   flip('ovNot', on => { state.ui.notify = on; });

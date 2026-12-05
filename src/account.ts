@@ -5,6 +5,7 @@ import { BOTS } from './data.js';
 import { $, $$, esc, fmt, money, icon, avatar, toast, modal } from './ui.js';
 import { backendEnabled } from './backend.js';
 import { sfx } from './sfx.js';
+import { setPrivacy } from './player-card.js';
 import { renderResponsible } from './account-rg.js';
 import { renderVerification } from './account-kyc.js';
 import { renderCloud, renderSecurityCloud } from './account-cloud.js';
@@ -124,7 +125,8 @@ export function openAccount(tab = 'account') {
       const f = getFair();
       pane.innerHTML = `${head('Options', 'Interface, sound and provably fair seeds.')}
         <div class="ac-card"><h3>User interface</h3>
-          ${switchRow('acAnon', 'Anonymous mode', state.ui.anonymous, 'Hides your name in the live feeds')}
+          ${switchRow('acAnon', 'Anonymous mode', state.ui.anonymous, 'Hides your name in the live feeds and in rare-drop cards in the chat')}
+          ${switchRow('acCard', 'Hide my player card', state.ui.cardHidden, 'Players who click your name see only the name, not your level, join month, favourite game or biggest drop')}
           ${switchRow('acSnd', 'Sound effects', !state.muted)}
           ${switchRow('acFx', 'Visual effects', state.ui.fx, 'Confetti, glow and big animations')}
           ${switchRow('acNot', 'Notifications', state.ui.notify, 'Small pop-up messages. Errors, limits and sign-in messages always show')}
@@ -139,9 +141,10 @@ export function openAccount(tab = 'account') {
           <label class="ac-field">Amount of games with this pair<div class="ac-copy"><code>${f.nonce}</code></div></label>
           <div class="ac-field">New client seed<div class="ac-inline"><input id="acSeed" maxlength="64" placeholder="Random words or characters"><button class="btn btn-ghost btn-sm" id="acGen">Generate</button><button class="btn btn-primary" id="acSeedSave">Change</button></div></div>
           <div class="ac-split ac-rot"><div><b>Rotate server seed</b><p class="ac-note">Reveals the current seed so you can check your past games, and starts the pair you were shown above.</p></div><button class="btn btn-primary" id="acRotate">Rotate</button></div></div>
-        <div class="ac-card"><h3>Ignored players</h3><p class="ac-note">Chat messages from these players are hidden. Click a name in chat to ignore someone.</p>
+        <div class="ac-card"><h3>Ignored players</h3><p class="ac-note">Chat messages from these players are hidden. Click a name in chat to open the player's card, where you can ignore them.</p>
           <div id="acBlocked">${state.blocked.length ? state.blocked.map(u => `<div class="ac-row"><span class="ac-user">${avatar(u, 24)} ${esc(u)}</span><button class="btn btn-ghost btn-sm" data-un="${esc(u)}">Unignore</button></div>`).join('') : '<div class="ac-empty">No players ignored</div>'}</div></div>`;
-      $('#acAnon', pane).onchange = e => { state.ui.anonymous = e.target.checked; save(); };
+      $('#acAnon', pane).onchange = e => { void setPrivacy({ anonymous: e.target.checked }); };
+      $('#acCard', pane).onchange = e => { void setPrivacy({ cardHidden: e.target.checked }); };
       $('#acFx', pane).onchange = e => { state.ui.fx = e.target.checked; save(); applyUi(); };
       $('#acNot', pane).onchange = e => { state.ui.notify = e.target.checked; save(); };
       $('#acSnd', pane).onchange = e => { state.muted = !e.target.checked; save(); const b = $('#muteBtn'); if (b) b.innerHTML = icon(state.muted ? 'mute' : 'sound'); };

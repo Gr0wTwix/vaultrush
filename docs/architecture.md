@@ -26,6 +26,8 @@ src/
   footer.ts         the site footer (operator, disclaimers, 18+ strip, link columns)
   rounds.ts         shared Crash and Double rounds (clock, bets, pay-once)
   boot.ts           the start-up answers in one call (0034), handed to each sync once; falls back to each part's own function
+  player-card.ts    player cards (click a name) and the account's privacy settings on the server (0035)
+  chat-cards.ts     the rare-drop and battle cards in the chat, and the rare-drop rule (0035)
   pot.ts            the Triple Green pot of Double (browser-only play), kept apart so the chat can show it without loading the Double page
   wallet.ts         the server wallet on the page: mirror, held payouts, calls for every game and reward (see server-wallet.md)
   battle-math.ts    who wins each battle mode (shared by the page and the tests; ported to SQL)
@@ -71,6 +73,7 @@ supabase/
   migrations/0016_ops_events.sql   operator alerts (pg_net to an n8n webhook) and ops_daily_report(); off until switched on; see n8n.md
   migrations/0017_bet_caps.sql   verification only above 10,000 coins: stake caps 10,000 / 25,000 / 50,000 and the live games' limit 50,000; see compliance.md
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
+  migrations/0035_social.sql  player cards, rare drops announced in the chat, battles shared to the chat, privacy settings on the server
   migrations/0034_boot_and_signals.sql  boot_public(): the six start-up answers in one call; empty change signals on the private topic 'public-signals' for visitors
   migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
   migrations/0032_health_rounds.sql  the health check no longer counts idle rounds as stuck

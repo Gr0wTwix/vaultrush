@@ -69,7 +69,7 @@ export function render(el) {
           : phase === 'crashed' ? `<span class="neg">busted${b.locked ? ` · kept ${fmt(b.locked)}` : ''}</span>`
           : `<span class="muted">${parts || 'playing'}${b.riding < b.amount && !b.done ? ` · ${fmt(b.riding)} riding` : ''}</span>`;
       } else status = p.cashed ? `<span class="pos">${fmt(p.cashed)}× · +${fmt(p.payout ?? round2(p.amount * p.cashed))}</span>` : phase === 'crashed' ? '<span class="neg">busted</span>' : '<span class="muted">playing</span>';
-      return `<div class="prow ${p.me ? 'mine' : ''}">${avatar(p.name, 24)}<span class="pname">${esc(p.name)}</span>${money(p.amount)}<span class="pstat">${status}</span></div>`;
+      return `<div class="prow ${p.me ? 'mine' : ''}">${avatar(p.name, 24)}<span class="pname" data-player="${esc(p.name)}">${esc(p.name)}</span>${money(p.amount)}<span class="pstat">${status}</span></div>`;
     }).join('');
   };
 

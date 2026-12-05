@@ -116,7 +116,7 @@ export function render(el) {
       $(`#tot-${k}`, el).innerHTML = money(total);
       $(`#list-${k}`, el).innerHTML = list.length
         ? [...list].sort((a, b) => b.amount - a.amount).slice(0, 12)
-          .map(b => `<div class="lrow ${b.mine ? 'mine' : ''} ${b.result || ''}">${avatar(b.user, 24)}<span class="lname">${esc(b.user)}${b.mine ? ' <i class="you">you</i>' : ''}</span>${money(b.result === 'won' ? round2(b.amount * DOUBLE_PAY[k]) : b.amount)}</div>`).join('')
+          .map(b => `<div class="lrow ${b.mine ? 'mine' : ''} ${b.result || ''}">${avatar(b.user, 24)}<span class="lname" data-player="${esc(b.user)}">${esc(b.user)}${b.mine ? ' <i class="you">you</i>' : ''}</span>${money(b.result === 'won' ? round2(b.amount * DOUBLE_PAY[k]) : b.amount)}</div>`).join('')
         : `<div class="lane-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8"/></svg>No bets yet</div>`;
     });
     $$('.lane-btn', el).forEach(b => b.disabled = phase !== 'betting');

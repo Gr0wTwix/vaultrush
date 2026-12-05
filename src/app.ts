@@ -12,6 +12,7 @@ import { initFair } from './fair.js';
 import { startFeed, drops } from './feed.js';
 import { RARITY, CASES, REWARD_CASES, CASE } from './data.js';
 import { setNavigator, currentPath, legacyHashPath, go } from './nav.js';
+import { initPlayerCards, syncPrivacy } from './player-card.js';
 import { $, $$, esc, fmt, coin, icon, avatar, toast, h, itemArt, caseArt } from './ui.js';
 import { sfx } from './sfx.js';
 import { openAccount, applyUi } from './account.js';
@@ -320,7 +321,8 @@ async function boot() {
   void gs.then(changed => { if (changed && drawn) route(); });
   void cat.then(changed => { if (changed && drawn) route(); });
   void rw.then(changed => { if (changed && drawn) route(); });                // the free-coins button rereads the amount every second by itself
-  on('auth', () => { route(); void syncFlags().then(changed => { if (changed) route(); }); });   // flags can differ per player
+  on('auth', () => { route(); void syncFlags().then(changed => { if (changed) route(); }); });
+  on('live', () => { void syncPrivacy(); });                              // the account's anonymous and hide-card settings (0035)   // flags can differ per player
   on('live', () => route());
   on('wallet', () => route());               // the server wallet switched on or off: pages that show coins and items redraw                 // lobbies change from simulated to real the moment the server confirms live games
   initChatDock();
@@ -328,6 +330,7 @@ async function boot() {
   renderTicker();
   initChat($('#chat'));
   wireLinks();
+  initPlayerCards();
   route(); drawn = true;
   void hideSplash();                                                      // the loading screen from index.html
   wireTipsLink();

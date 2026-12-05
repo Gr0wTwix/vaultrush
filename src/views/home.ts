@@ -42,7 +42,7 @@ const faq = (live: boolean): string[][] => [...FAQ,
 
 export function betRow(b) {
   const win = b.payout > 0;
-  return `<tr class="${b.mine ? 'mine' : ''}"><td>${esc(b.game)}</td><td class="user-cell">${avatar(b.user, 22)}<span>${esc(b.user)}</span></td><td>${money(b.amount)}</td><td class="${win ? 'pos' : 'neg'}">${fmt(b.multi)}×</td><td class="${win ? 'pos' : 'neg'}">${win ? money(b.payout) : `<span class="money">-${fmt(b.amount)}</span>`}</td></tr>`;
+  return `<tr class="${b.mine ? 'mine' : ''}"><td>${esc(b.game)}</td><td class="user-cell">${avatar(b.user, 22)}<span data-player="${esc(b.user)}">${esc(b.user)}</span></td><td>${money(b.amount)}</td><td class="${win ? 'pos' : 'neg'}">${fmt(b.multi)}×</td><td class="${win ? 'pos' : 'neg'}">${win ? money(b.payout) : `<span class="money">-${fmt(b.amount)}</span>`}</td></tr>`;
 }
 
 const legends = [...ITEMS].sort((a, b) => b.value - a.value).slice(0, 5);

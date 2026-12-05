@@ -9,6 +9,7 @@ import { shownName } from './feed.js';
 import { $, $$, esc, fmt, avatar, icon, coin, toast, h } from './ui.js';
 import { sfx } from './sfx.js';
 import { getPool, potOn } from './pot.js';
+import { DROP_DELAY_MS, battleCardHtml, dropCardHtml, fillBattleCard, fillDropArt, type DropMeta } from './chat-cards.js';
 
 const LINES = ['gl everyone', 'that crash went to 40x wtf', 'blade vault is rigged against me lol', 'finally hit a knife!!', 'who wants to battle?', 'rain soon?', 'mines 3 bombs is the way', 'upgrade 10% hit first try', 'lost 5 in a row, taking a break', 'gg', 'starter crate carrying', 'w', 'cashed out at 2x, safe', 'need one more legendary', 'crazy mode battles are fun', 'who pulled the Starforged??'];
 const levelOf = n => 5 + (n.length * 7) % 60;
@@ -27,7 +28,7 @@ export function initChat(root) {
     if (!sys && user !== state.name && state.blocked.includes(user)) return;
     const el = h(sys
       ? `<div class="msg msg-sys">${text}</div>`
-      : `<div class="msg">${avatar(shownName(user), 26)}<div><div class="msg-user"><span class="lvl">${levelOf(user)}</span><span class="msg-name" data-u="${esc(user)}">${esc(shownName(user))}</span></div><div class="msg-text">${esc(text)}</div></div></div>`);
+      : `<div class="msg">${avatar(shownName(user), 26)}<div><div class="msg-user"><span class="lvl">${levelOf(user)}</span><span class="msg-name" data-u="${esc(user)}" data-player="${esc(user)}">${esc(shownName(user))}</span></div><div class="msg-text">${esc(text)}</div></div></div>`);
     if (!sys) emit('chatmsg', user);
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     box.append(el);
@@ -37,11 +38,26 @@ export function initChat(root) {
 
   // A real player's message (live chat): staff messages carry a badge, removed ones say so, others can be reported.
   const REMOVED = '<i class="msg-removed">Message removed by a moderator</i>';
+  const append = (el: Element): void => {
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    box.append(el);
+    while (box.children.length > 60) box.firstElementChild.remove();
+    if (stick) box.scrollTop = box.scrollHeight;
+  };
+  /** A rare drop card (0035). A fresh one waits until the opener's reel has stopped, so the chat does not give the result away. */
+  const addDrop = (name: string, meta: DropMeta, id = 0, createdAt?: string): void => {
+    if (name !== state.name && state.blocked.includes(name)) return;
+    const wait = createdAt ? Date.parse(createdAt) + DROP_DELAY_MS - Date.now() : 0;
+    const show = (): void => { if (id && box.querySelector(`.msg[data-id="${Number(id)}"]`)) return; const el = h(dropCardHtml(name, meta, id)); fillDropArt(el, meta.item); append(el); };
+    if (wait > 0 && wait <= DROP_DELAY_MS) setTimeout(show, wait); else show();
+  };
   const addLive = (m: ChatRow): void => {
     const user = m.display_name;
     if (user !== state.name && state.blocked.includes(user)) return;
+    if (m.kind === 'drop' && m.meta && !m.removed_at) { addDrop(user, m.meta as DropMeta, m.id, m.created_at); return; }
+    if (m.kind === 'battle' && m.meta?.battle && !m.removed_at) { const el = h(battleCardHtml(user, String(m.meta.battle), m.id)); fillBattleCard(el, String(m.meta.battle)); emit('chatmsg', user); append(el); return; }
     const own = user === state.name, removed = !!m.removed_at;
-    const el = h(`<div class="msg ${m.is_staff ? 'msg-staff' : ''}" data-id="${Number(m.id)}">${avatar(shownName(user), 26)}<div class="msg-body"><div class="msg-user"><span class="lvl">${levelOf(user)}</span><span class="msg-name" data-u="${esc(user)}">${esc(shownName(user))}</span>${m.is_staff ? '<span class="staff-badge">STAFF</span>' : ''}
+    const el = h(`<div class="msg ${m.is_staff ? 'msg-staff' : ''}" data-id="${Number(m.id)}">${avatar(shownName(user), 26)}<div class="msg-body"><div class="msg-user"><span class="lvl">${levelOf(user)}</span><span class="msg-name" data-u="${esc(user)}" data-player="${esc(user)}">${esc(shownName(user))}</span>${m.is_staff ? '<span class="staff-badge">STAFF</span>' : ''}
       ${own || m.is_staff || removed ? '' : `<button class="msg-report" type="button" aria-label="Report this message from ${esc(shownName(user))}" title="Report">${icon('report')}</button>`}</div><div class="msg-text">${removed ? REMOVED : esc(m.body)}</div></div></div>`);
     emit('chatmsg', user);
     const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
@@ -65,7 +81,10 @@ export function initChat(root) {
     pin.innerHTML = s ? `${s.pinned ? `<div class="pin-msg">${icon('report')}<b>${esc(s.pinned.display_name)}${s.pinned.is_staff ? ' <span class="staff-badge">STAFF</span>' : ''}</b> ${esc(s.pinned.body)}</div>` : ''}${s.locked ? '<div class="pin-note">The chat is closed for a moment. Only staff can write.</div>' : s.slow_seconds ? `<div class="pin-note">Slow mode: one message every ${s.slow_seconds} seconds.</div>` : ''}` : '';
   };
 
-  // Click a name to ignore that player (manage the list under Account > Options).
+  // A click on a name opens the player's card (player-card.ts), which also offers Ignore. Ignoring someone hides their messages here at once.
+  on('ignored', (name: string) => { if (state.blocked.includes(name)) $$('.msg-name, .dc-name', box).forEach(x => { if ((x as HTMLElement).dataset.u === name || (x as HTMLElement).dataset.player === name) x.closest('.msg')?.remove(); }); });
+  // Browser-only play: your own rare drop appears here too (with the database, the database posts it for everyone).
+  on('rare-drop', (d: DropMeta & { name: string }) => { if (!isLive()) addDrop(d.name, d); });
   box.addEventListener('click', e => {
     const rep = e.target.closest('.msg-report');
     if (rep) {
@@ -75,11 +94,6 @@ export function initChat(root) {
       reportChat(id).then(() => { toast('Reported. Thank you, a moderator will look at it.'); rep.remove(); }).catch(err => toast(err instanceof Error ? err.message : 'Could not report', 'error'));
       return;
     }
-    const n = e.target.closest('.msg-name'); if (!n || n.dataset.u === state.name) return;
-    if (!confirm(`Ignore ${n.dataset.u}? Their messages will be hidden.`)) return;
-    state.blocked.push(n.dataset.u); save();
-    $$('.msg-name', box).forEach(x => { if (x.dataset.u === n.dataset.u) x.closest('.msg').remove(); });
-    toast(`Ignoring ${n.dataset.u}`);
   });
 
   let botT: ReturnType<typeof setTimeout> | undefined, onlineT: ReturnType<typeof setInterval> | undefined, rainT: ReturnType<typeof setTimeout> | undefined, fallbackT: ReturnType<typeof setTimeout> | undefined;

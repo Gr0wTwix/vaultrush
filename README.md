@@ -25,6 +25,7 @@ An original skin-game site: case opening, case battles, Crash, Double, Plinko, M
 **Live**
 - Shared Crash and Double rounds driven by the database clock, real battle and coinflip lobbies, a chat with coin rain, and a live feed of other players' drops and bets.
 - Signed-out visitors watch the real rounds, chat and lobbies read-only, without ever receiving another player's account id.
+- Player cards (level, join month, favourite game, biggest drop) for signed-in players; rare case drops announced in the chat with an animated card; battles shared to the chat; running and finished battles to watch or replay from the lobby.
 
 **Rewards**
 - Free coins every 10 minutes, levels and XP, instant / daily / weekly rakeback, welcome, daily and level crates, a 7-day login calendar, promo codes and a daily race.
@@ -56,7 +57,7 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 ## Tech stack
 
 - **TypeScript** with **Vite**, no UI framework: each page is a plain module that renders into the document.
-- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 38 SQL migration files.
+- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 39 SQL migration files.
 - **Vitest** with happy-dom for the pages, PGlite to run every migration in an in-process Postgres, and **Playwright** for page checks in a real browser.
 - Every page has its own address (`/crash`, `/case/starter`) and its code loads when the page is first opened; fonts are served by the site itself.
 - Hosted as two static sites on **Vercel** (game and admin), each with its own strict security headers.

@@ -1,5 +1,5 @@
 import { caseRisk, CASES, CASE, ITEM, RARITY, entryForTicket, ticketOf, isHugeDrop } from '../data.js';
-import { state, save, debit, addItems, round2, debitError, handoff } from '../state.js';
+import { state, save, debit, addItems, round2, debitError, handoff, emit } from '../state.js';
 import { bet, annotate } from '../fair.js';
 import { pushDrop, pushBet } from '../feed.js';
 import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, openMs, preloadImages, bringIntoView, riskBadge } from '../ui.js';
@@ -7,6 +7,7 @@ import { sfx } from '../sfx.js';
 import { eyeBtn } from '../preview.js';
 import { serverWallet, openCases, releaseItems } from '../wallet.js';
 import { go } from '../nav.js';
+import { isRareDrop } from '../chat-cards.js';
 
 /** How many cases can be opened at once (the same choice as on the case page). */
 const COUNTS = [1, 2, 3, 4, 6];
@@ -175,6 +176,10 @@ export function renderCase(el, id) {
     await spinAll(winners);
     releaseItems(held); held = [];                                      // the reels have stopped: now the top bar counts them
     winners.forEach(w => pushDrop({ user: state.name, item: w, source: c.name }));
+    if (!serverWallet()) rolls.forEach(r => {                            // browser-only play: a rare drop gets its card in the chat (the database does it otherwise)
+      const e = entryForTicket(c, r.ticket);
+      if (isRareDrop(e.chance, e.item.value)) emit('rare-drop', { name: state.ui.anonymous ? 'Anonymous' : state.name, item: e.item.id, value: e.item.value, chance: e.chance, case: c.id, xp: state.ui.cardHidden ? null : state.xp });
+    });
     if (!alive) return;
     setBusy(false);
 

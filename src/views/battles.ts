@@ -1,7 +1,7 @@
 import { CASES, CASE, RARITY, randomBot, entryForTicket, ticketOf } from '../data.js';
 import { state, save, debit, credit, round2, debitError, handoff } from '../state.js';
 import { bet, annotate, pickWeighted, floatsFor } from '../fair.js';
-import { tellBalance, isLive, liveMe, createLiveBattle, joinLiveBattle, callLiveBot, leaveLiveBattle, getLiveBattle, openLiveBattles, myLiveBattles, liveBattleSeed, watchBattles, refundOnce, settleOnce, isSettled, onReconcile, type LiveBattle } from '../live.js';
+import { watchableLiveBattles, shareBattleToChat, tellBalance, isLive, liveMe, createLiveBattle, joinLiveBattle, callLiveBot, leaveLiveBattle, getLiveBattle, openLiveBattles, myLiveBattles, liveBattleSeed, watchBattles, refundOnce, settleOnce, isSettled, onReconcile, type LiveBattle } from '../live.js';
 import { pushBet, pushDrop } from '../feed.js';
 import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, avatar, sleep, SPEEDS, reelMs, speedSeg, modal, itemArt, preloadImages, bringIntoView, roundPauseMs } from '../ui.js';
 import { sfx } from '../sfx.js';
@@ -321,7 +321,11 @@ export function renderList(el) {
       <div class="panel-head"><h2><span class="live-dot"></span> Open battles</h2>
         <div class="tabs" id="lobTabs"><button class="tab active" data-f="all">All</button><button class="tab" data-f="solo">Solo</button><button class="tab" data-f="team">Teams</button><button class="tab" data-f="cheap">Under 5</button></div></div>
       <div class="bt2-lobbies" id="lobbies"></div>
-    </section>`;
+    </section>
+    ${LIVE ? `<section class="bt2-open bt2-watch" id="watchSec" aria-labelledby="watchH">
+      <div class="panel-head"><h2 id="watchH">${icon('battles')} Running and just finished</h2><span class="muted small">Watch a battle as it runs, or replay one that ended</span></div>
+      <div class="bt2-lobbies" id="watchList"><div class="ac-empty muted">Loading…</div></div>
+    </section>` : ''}`;
 
   const lobRow = l => {
     const f = FORMATS[l.format], open = f.size - l.bots.length, cost = costOf(l.ids);
@@ -378,8 +382,36 @@ export function renderList(el) {
       drawLobbies();
     }).then(stop => { if (alive) stopWatch = stop; else stop(); }).catch(() => {});
   }
+  // ---- spectating: running and just-finished battles (real ones only) ----
+  let watchRows: LiveBattle[] = [], watchT: ReturnType<typeof setTimeout> | undefined;
+  const ago = (iso: string | null): string => { const s = Math.max(0, Math.round((Date.now() - Date.parse(iso ?? '')) / 1000)); return !iso || Number.isNaN(s) ? '' : s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
+  const watchRow = (r: LiveBattle): string => {
+    const f = FORMATS[r.format], cost = costOf(r.case_ids), seats = r.seats.filter(Boolean) as { name: string; bot?: boolean }[];
+    const done = !!r.outcome, winners = done ? (r.outcome!.winners ?? []).map(i => seats[i]?.name).filter(Boolean) : [];
+    const more = r.case_ids.length > 5 ? `<em class="bt2-more">+${r.case_ids.length - 5}</em>` : '';
+    return `<div class="bt2-lobby m-${esc(r.mode)} ${done ? 'is-done' : 'is-running'}">
+      <div class="bt2-lc">${r.case_ids.slice(0, 5).map(id => CASE[id] ? `<span class="bt2-mini" title="${esc(CASE[id].name)}">${caseArt(CASE[id])}</span>` : '').join('')}${more}</div>
+      <div class="bt2-lt"><span class="tag ${esc(r.mode)}">${MODES[r.mode]?.label ?? esc(r.mode)}</span><b>${f?.label ?? esc(r.format)}</b><small>${done ? `Finished · ${winners.length ? `${winners.map(esc).join(' & ')} won ${money(r.outcome!.pot)}` : 'settled'}` : `<span class="live-dot"></span> Running · started ${ago(r.started_at)}`}</small></div>
+      <div class="bt2-ls">${seats.map(s => `<span title="${esc(s.name)}${s.bot ? ' (bot)' : ''}">${avatar(s.name, 30)}</span>`).join('')}</div>
+      <div class="bt2-lcost"><b>${money(cost)}</b><small>Battle cost</small></div>
+      <a class="btn ${done ? 'btn-ghost' : 'btn-primary'}" href="/battle/${esc(r.id)}">${done ? 'Replay' : 'Watch'}</a></div>`;
+  };
+  const drawWatch = (): void => {
+    const box = $('#watchList', el); if (!box) return;
+    box.innerHTML = watchRows.filter(validBattle).map(watchRow).join('') || '<div class="ac-empty muted">No battle has run in the last 30 minutes.</div>';
+  };
+  const loadWatch = async (): Promise<void> => {
+    clearTimeout(watchT);
+    try { watchRows = await watchableLiveBattles(); drawWatch(); } catch { /* keep what is shown */ }
+    if (alive) watchT = setTimeout(() => void loadWatch(), 15_000);    // also refreshes the "started … ago" times
+  };
+  if (LIVE) {
+    void loadWatch();
+    void watchBattles((_ev, r) => { if (alive && r.status !== 'waiting') { clearTimeout(watchT); watchT = setTimeout(() => void loadWatch(), 400); } })
+      .then(stop => { if (alive) { const prev = stopWatch; stopWatch = () => { prev?.(); stop(); }; } else stop(); }).catch(() => {});
+  }
   const timer = LIVE ? 0 : setInterval(() => { lobbies.pop(); lobbies.unshift(makeLobby()); drawLobbies(); }, 7000);
-  return () => { alive = false; clearInterval(timer); stopWatch?.(); };
+  return () => { alive = false; clearInterval(timer); clearTimeout(watchT); stopWatch?.(); };
 }
 
 const PCOLORS = ['#c6ff3d', '#33d6ff', '#ff4fc8', '#ffc53d', '#8f6bff', '#ff6a3d'];
@@ -448,7 +480,7 @@ function drawBattle(el, b) {
   const pbarInner = i => {
     const p = b.players[i], j = b.joined[i];
     return `<div class="pb-top">${j ? avatar(p.name, 30) : '<span class="avatar empty-av" style="width:30px;height:30px">?</span>'}
-      <span class="pname">${j ? esc(p.name) : 'Empty seat'}</span></div>
+      <span class="pname"${j && !p.bot ? ` data-player="${esc(p.name)}"` : ''}>${j ? esc(p.name) : 'Empty seat'}</span></div>
       <div class="pb-bot">${p.bot && j ? '<span class="tag bot">BOT</span>' : ''}${teams ? `<span class="tag team">T${teamOf(i) + 1}</span>` : ''}<span class="muted small" id="twLbl${i}">Total</span><b id="tot${i}">${money(0)}</b><span class="chance-chip" id="chip${i}" hidden></span></div>`;
   };
 
@@ -456,7 +488,7 @@ function drawBattle(el, b) {
     <div class="bt-top">
       <a class="back" href="/battles">← Back to battles</a>
       <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><span class="tag ${b.mode}">${MODES[b.mode].label}</span></div>
-      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a><button class="btn btn-ghost btn-sm" id="shareB">Share</button></div>
+      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a><button class="btn btn-ghost btn-sm" id="shareB">Copy link</button>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
     </div>
     <div class="bt-sub">
       <div class="bt-total"><span class="muted small">Total</span><span id="pot">${money(0)}</span><span class="muted small">· cost ${fmt(b.cost)}</span></div>
@@ -480,6 +512,13 @@ function drawBattle(el, b) {
 
   const colsOf = p => $$(`[data-p="${p}"]`, el);
   $('#shareB', el).onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('Battle link copied'); } catch { toast('Copy the address bar to share'); } };
+  const chatB = $('#chatB', el) as HTMLButtonElement | null;
+  if (chatB) chatB.onclick = async () => {                                   // a battle card in the chat for everyone (0035)
+    chatB.disabled = true;
+    try { await shareBattleToChat(String(b.id)); toast('Battle shared to the chat'); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not share the battle', 'error'); }
+    finally { setTimeout(() => { chatB.disabled = false; }, 3000); }
+  };
 
   $$('.speed-seg button', el).forEach(btn => btn.onclick = () => { state.speed = btn.dataset.speed; save(); $$('.speed-seg button', el).forEach(x => x.classList.toggle('active', x === btn)); });
 

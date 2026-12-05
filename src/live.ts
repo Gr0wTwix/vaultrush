@@ -222,6 +222,12 @@ export async function openLiveBattles(): Promise<LiveBattle[]> {
   const { data } = await (await getClient()).from('live_battles').select('*').eq('status', 'waiting').gt('created_at', SINCE()).order('created_at', { ascending: false }).limit(50);
   return (data as LiveBattle[] | null) ?? [];
 }
+/** Battles that have started in the last 30 minutes, running or finished, newest first: the lobby lists them to watch or replay. */
+export async function watchableLiveBattles(): Promise<LiveBattle[]> {
+  if (!me) return (await publicLobbies()).battles.filter(b => b.status === 'running').sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? '')).slice(0, 12);
+  const { data } = await (await getClient()).from('live_battles').select('*').eq('status', 'running').gt('started_at', SINCE()).order('started_at', { ascending: false }).limit(12);
+  return (data as LiveBattle[] | null) ?? [];
+}
 /** My battles that are not settled yet (waiting, running or cancelled in the last week). */
 export async function myLiveBattles(): Promise<LiveBattle[]> {
   if (!me) return [];
@@ -262,11 +268,17 @@ export const watchFlips = (cb: Change<LiveFlip>): Promise<() => void> =>
 
 // ---- chat ---------------------------------------------------------------------------------------------------------
 /** is_staff and removed_at exist once migration 0021 has run; before that they are simply missing. */
-export interface ChatRow { id: number; display_name: string; body: string; created_at: string; is_staff?: boolean; removed_at?: string | null }
+/** kind (0035): a typed message, a rare drop announced by the database, or a battle shared to the chat; meta holds the card's details. */
+/** Posts a battle card to the chat (0035). The chat's usual rules apply (mute, lock, slow mode, rate limit). */
+export const shareBattleToChat = (id: string): Promise<number> => call<number>('share_battle', { p_battle: id });
+
+export interface ChatRow { id: number; display_name: string; body: string; created_at: string; is_staff?: boolean; removed_at?: string | null; kind?: 'msg' | 'drop' | 'battle'; meta?: any }
 export async function recentChat(limit = 30): Promise<ChatRow[]> {
   if (!me) return (await call<ChatRow[]>('public_chat', { p_limit: limit })) ?? [];      // a visitor: oldest first, without account ids
   const c = await getClient();
-  const first = await c.from('chat_messages').select('id, display_name, body, created_at, is_staff, removed_at').order('id', { ascending: false }).limit(limit);
+  const full = await c.from('chat_messages').select('id, display_name, body, created_at, is_staff, removed_at, kind, meta').order('id', { ascending: false }).limit(limit);
+  if (!full.error) return ((full.data as ChatRow[] | null) ?? []).reverse();
+  const first = await c.from('chat_messages').select('id, display_name, body, created_at, is_staff, removed_at').order('id', { ascending: false }).limit(limit);   // before 0035
   let data = first.data as ChatRow[] | null;
   if (first.error) data = (await c.from('chat_messages').select('id, display_name, body, created_at').order('id', { ascending: false }).limit(limit)).data as ChatRow[] | null;    // before 0021
   return (data ?? []).reverse();
