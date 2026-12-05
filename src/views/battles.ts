@@ -534,16 +534,16 @@ function drawBattle(el, b) {
   const reduced = (() => { try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
   const SPD = reduced ? 'turbo' : speedOf(b.speed);
 
-  // ---- VaultRush Spins: the tile grows and charges, bursts open, then a second spin with lightning reveals the special drop ----
-  // Always at the Normal pace, whatever the battle's speed: the reveal is the moment to watch.
-  const VR_CHARGE = 1300, VR_BURST = 380, VR_SPIN = Math.round(SPEEDS.normal * 0.7), VR_AFTER = 650;
+  // ---- VaultRush Spins: the tile grows and charges, bursts open, then a long second spin reveals the special drop, which lands with a lightning strike ----
+  // Always at the same pace, whatever the battle's speed: the reveal is the moment to watch.
+  const VR_CHARGE = 1600, VR_BURST = 380, VR_SPIN = 7000, VR_STRIKE = 1100, VR_AFTER = 1200;
   const colEl = (p: number): HTMLElement => $(`.bt-reel[data-p="${p}"]`, el);
   const sparks = (col: HTMLElement): void => {
     const layer = document.createElement('div'); layer.className = 'vr-sparks'; layer.setAttribute('aria-hidden', 'true');
     for (let i = 0; i < 22; i++) { const s = document.createElement('i'); s.style.setProperty('--a', `${Math.round(Math.random() * 360)}deg`); s.style.setProperty('--d', `${70 + Math.round(Math.random() * 90)}px`); s.style.setProperty('--t', `${420 + Math.round(Math.random() * 380)}ms`); layer.append(s); }
     col.append(layer); setTimeout(() => layer.remove(), 1000);
   };
-  const LIGHTNING = '<div class="vr-lightning" aria-hidden="true"><svg viewBox="0 0 100 400" preserveAspectRatio="none"><path class="b1" d="M52 0 L40 64 L60 104 L38 176 L64 226 L42 300 L58 344 L48 400"/><path class="b2" d="M30 0 L44 52 L26 120 L48 168 L30 236 L52 292 L34 360 L42 400"/><path class="b3" d="M74 0 L62 80 L80 136 L60 208 L78 260 L64 330 L72 400"/></svg></div>';
+  const LIGHTNING = '<div class="vr-lightning strike" aria-hidden="true"><svg viewBox="0 0 100 400" preserveAspectRatio="none"><path class="b1" d="M52 0 L40 64 L60 104 L38 176 L64 226 L42 300 L58 344 L48 400"/><path class="b2" d="M30 0 L44 52 L26 120 L48 168 L30 236 L52 292 L34 360 L42 400"/><path class="b3" d="M74 0 L62 80 L80 136 L60 208 L78 260 L64 330 L72 400"/></svg></div>';
   async function vrReveal(cols: number[], c, r: number, live: () => boolean): Promise<void> {
     const charge = VR_CHARGE;
     b.players.forEach((_, p) => colEl(p).classList.toggle('vr-waiting', !cols.includes(p)));
@@ -557,11 +557,15 @@ function drawBattle(el, b) {
     const pool = c.entries.filter(e => e.chance <= VR_CHANCE);
     cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-burst'); col.classList.add('vr-spinning'); });
     await preloadImages(pool.map(e => e.item));
-    const runs = cols.map(p => spinReel($(`#reel${p}`, el), pool.length ? pool : c.entries, b.results[p][r], { axis: 'y', duration: VR_SPIN, total: 34, winIndex: 28, sound: p === mi() || (mi() < 0 && p === cols[0]), exact: true }));
-    cols.forEach(p => $(`#reel${p}`, el).insertAdjacentHTML('afterbegin', LIGHTNING));   // behind the items: first in the reel, under the strip
-    await Promise.all(runs);
+    await Promise.all(cols.map(p => spinReel($(`#reel${p}`, el), pool.length ? pool : c.entries, b.results[p][r], { axis: 'y', duration: VR_SPIN, total: 64, winIndex: 56, sound: p === mi() || (mi() < 0 && p === cols[0]), exact: true })));
     if (!live()) return;
-    cols.forEach(p => { const col = colEl(p); col.classList.remove('vr-spinning'); col.querySelector('.vr-lightning')?.remove(); col.classList.add('vr-landed'); burstOver(col, PCOLORS[p]); setTimeout(() => col.classList.remove('vr-landed'), 1800); });
+    cols.forEach(p => {
+      const col = colEl(p), host = $(`#reel${p}`, el);
+      col.classList.remove('vr-spinning'); col.classList.add('vr-landed'); burstOver(col, PCOLORS[p]);
+      host.insertAdjacentHTML('afterbegin', LIGHTNING);                // the strike on landing, behind the item: first in the reel, under the strip
+      setTimeout(() => host.querySelector(':scope > .vr-lightning')?.remove(), VR_STRIKE);
+      setTimeout(() => col.classList.remove('vr-landed'), 1800);
+    });
     sfx.big();
     b.players.forEach((_, p) => colEl(p).classList.remove('vr-waiting'));
     await sleep(VR_AFTER);
