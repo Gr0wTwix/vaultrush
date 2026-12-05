@@ -192,3 +192,20 @@ describe('catching up after a reload', () => {
     expect(state.balance).toBeCloseTo(100, 2);
   });
 });
+
+describe('the battle page header and pace', () => {
+  it('shows the battle\'s own speed (no switch), the total cost, a self-explaining mode label, no copy-link button and no result line', async () => {
+    srv.s.rows.push(battle({ creator: 'me-uid', seats: [seat('me-uid', 'Mirage'), seat('friend-uid', 'Nova')], player_ids: ['me-uid', 'friend-uid'], status: 'running', speed: 'fast' }));
+    srv.s.seeds[BID] = SEED; state.balance = 100 - COST; state.speed = 'normal';
+    await mount(); await drawn();
+    expect(el.querySelector('.speed-tag')!.textContent).toContain('Fast');                  // the battle's speed, not this browser's setting
+    expect(el.querySelector('.bt-top .speed-seg, .bt-ctl')).toBeNull();                       // cannot be changed during the battle
+    expect(el.querySelector('#shareB')).toBeNull();
+    expect(el.querySelector('.bt-total')!.textContent).toMatch(/Total cost/);
+    expect(el.querySelector('.bt-title .tag.has-tip')!.getAttribute('data-tip')).toMatch(/\w/);
+    expect(el.querySelector('.stage-line')).toBeNull();
+    await paid();
+    await run(5000);
+    expect(el.querySelector('#bStatus')!.textContent).toBe('');
+  });
+});

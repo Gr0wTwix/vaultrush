@@ -15,6 +15,7 @@ export interface LiveBattle extends WithBalance {
   id: string; creator: string; case_ids: string[]; format: string; mode: string; seats: (LiveSeat | null)[]; player_ids: string[];
   status: 'waiting' | 'running' | 'cancelled'; server_hash: string; client_seed: string; created_at: string; started_at: string | null;
   outcome?: { winners: number[]; totals: number[]; pot: number; points?: number[] } | null;      // set by the server when the battle has run (it pays the winners at that moment)
+  speed?: 'normal' | 'fast' | 'turbo';                                // the battle's pace, fixed by its creator (0036); Normal before that
 }
 export interface LiveFlip extends WithBalance {
   id: number; creator: string; creator_name: string; side: 'bolt' | 'star'; amount: number; joiner: string | null; joiner_name: string | null; joiner_bot?: boolean;
@@ -208,7 +209,12 @@ async function watch<T>(table: string, cb: Change<T>): Promise<() => void> {
 const SINCE = (): string => new Date(Date.now() - 30 * 60_000).toISOString();
 /** Tell the wallet the balance the server just answered with (only when the server wallet is on). */
 export const tellBalance = <T extends WithBalance>(r: T): T => { if (isServerWallet() && typeof r?.balance === 'number') emit('wallet:balance', r.balance); return r; };
-export const createLiveBattle = (cases: string[], format: string, mode: string) => call<LiveBattle>('create_live_battle', { p_cases: cases, p_format: format, p_mode: mode }).then(tellBalance);
+/** Creates a battle, then fixes its speed for everyone (0036). A database without 0036 keeps it at Normal. */
+export async function createLiveBattle(cases: string[], format: string, mode: string, speed: 'normal' | 'fast' | 'turbo' = 'normal'): Promise<LiveBattle> {
+  const r = await call<LiveBattle>('create_live_battle', { p_cases: cases, p_format: format, p_mode: mode }).then(tellBalance);
+  if (speed !== 'normal') { try { await call('set_battle_speed', { p_id: r.id, p_speed: speed }); r.speed = speed; } catch { /* before 0036: Normal */ } }
+  return r;
+}
 export const joinLiveBattle = (id: string, seat: number | null = null) => call<LiveBattle>('join_live_battle', { p_id: id, p_seat: seat });
 export const callLiveBot = (id: string, seat: number, name: string) => call<LiveBattle>('call_live_bot', { p_id: id, p_seat: seat, p_name: name });
 export const leaveLiveBattle = (id: string) => call<LiveBattle>('leave_live_battle', { p_id: id }).then(tellBalance);

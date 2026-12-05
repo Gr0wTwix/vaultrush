@@ -417,10 +417,6 @@ button.mini-case:hover { box-shadow: 0 0 0 2px var(--line2); }
 .bt-stage .reel-won .bare-meta .money { font: 800 16px var(--display); }
 .bt-stage .reel-won.best .bare-meta .money { color: var(--green); text-shadow: 0 0 12px rgba(61,255,160,.5); }
 .bt-stage .reel-won.worse .bare-meta .money { color: #ff8f9a; }
-.stage-line { position: absolute; left: 22px; right: 22px; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,106,61,.55) 8%, rgba(255,106,61,.55) 92%, transparent); pointer-events: none; z-index: 2; }
-.stage-arrow { position: absolute; top: 50%; z-index: 3; width: 0; height: 0; border: 11px solid transparent; transform: translateY(-50%); filter: drop-shadow(0 0 6px rgba(255,106,61,.7)); }
-.stage-arrow.l { left: 6px; border-left: 16px solid #ff6a3d; border-right: 0; }
-.stage-arrow.r { right: 6px; border-right: 16px solid #ff6a3d; border-left: 0; }
 .bt-reel { position: relative; min-width: 0; transition: background .3s; }
 .bt-grid > .has-vs { margin-left: var(--vs-pad); }                     /* a team / player boundary: every row leaves room for the VS chip */
 .bt-grid > :has(+ .has-vs) { margin-right: var(--vs-pad); }
@@ -867,10 +863,11 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 
 /* ---------- player card ---------- */
 .player-card { display: flex; flex-direction: column; gap: 14px; min-width: min(360px, 82vw); }
-.pc-head { display: flex; align-items: center; gap: 14px; }
+.pc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.pc-head > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
 .pc-head .avatar { width: 56px !important; height: 56px !important; font-size: 22px !important; }
-.pc-name { margin: 0; font-size: 22px; }
-.pc-level { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: var(--panel3); color: var(--cyan); font: 700 12px var(--display); }
+.player-card .pc-name { margin: 0; padding-right: 0; font-size: 22px; line-height: 1.15; }       /* not the 14 px a dialog heading gets: the level sits level with the name */
+.pc-level { display: inline-block; padding: 2px 8px; border-radius: 6px; background: var(--panel3); color: var(--cyan); font: 700 12px var(--display); }
 .pc-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .pc-facts div { padding: 10px 12px; border-radius: 10px; background: var(--panel2); }
 .pc-facts dt { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
@@ -885,3 +882,28 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 .bt2-watch .bt2-lobby.is-done { opacity: .85; }
 .bt2-watch .bt2-lt small { display: flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: reduce) { .drop-card, .drop-card::after { animation: none; } }
+
+/* ---------- battle spinner (straight rows, exact centre, like the reference sites) ---------- */
+.stage-arrow { position: absolute; top: 50%; z-index: 3; width: 0; height: 0; border: 9px solid transparent; transform: translateY(-50%); filter: drop-shadow(0 0 6px rgba(198,255,61,.45)); pointer-events: none; }
+.stage-arrow.l { left: 8px; border-left: 12px solid var(--accent); border-right: 0; }
+.stage-arrow.r { right: 8px; border-right: 12px solid var(--accent); border-left: 0; }
+.bt-stage::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 116px; transform: translateY(-50%); pointer-events: none; z-index: 0;
+  background: linear-gradient(90deg, transparent, rgba(198,255,61,.045) 12%, rgba(198,255,61,.045) 88%, transparent); }
+.bt-stage .bt-grid { position: relative; z-index: 1; }
+.bt-stage .reel-bare.reel-y .reel-cell.bare { overflow: visible; justify-content: center; align-items: center; }
+.bt-stage .reel-cell.bare::after { display: none; }
+.bt-stage .reel-cell.bare .item-art { width: 78%; transition: transform .35s cubic-bezier(.2,1.3,.4,1); }
+.bt-stage .bare-glow { top: 50%; }
+.bt-stage .bare-meta { position: absolute; left: 0; right: 0; top: calc(50% + 36px); }
+.bt-stage .reel-bare.settled .reel-won .item-art { transform: scale(1.14); }
+.bt-stage .reel-bare.settled .reel-cell.bare:not(.reel-won) { opacity: .22; transform: scale(.86); }
+
+/* ---------- mode and speed labels that explain themselves ---------- */
+.bt-tags { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.tag.speed-tag { display: inline-flex; align-items: center; gap: 4px; background: rgba(51,214,255,.12); color: var(--cyan); }
+.tag.speed-tag .icon { width: 12px; height: 12px; }
+.has-tip { position: relative; cursor: help; }
+.has-tip:hover::after, .has-tip:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 40;
+  width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: #0b1120; border: 1px solid var(--line2); color: var(--text);
+  font: 500 12px/1.4 var(--body); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; box-shadow: 0 10px 30px rgba(0,0,0,.5); pointer-events: none; }
+.has-tip[data-tip=""]::after { display: none; }

@@ -31,9 +31,9 @@ describe('the phone styles', () => {
 });
 
 describe('the pause between battle rounds', () => {
-  it('the battle view waits for roundPauseMs() after every round, not the old 400 ms', () => {
+  it('the battle view waits the round pause of the battle\'s own speed after every round, not the old 400 ms', () => {
     const src = readFileSync(new URL('../src/views/battles.ts', import.meta.url), 'utf8');
-    expect(src).toContain('await sleep(roundPauseMs())');
+    expect(src).toContain('await sleep(ROUND_PAUSE[SPD])');                   // the speed fixed when the battle was created (0036), same for everyone
     expect(src).not.toContain("'turbo' ? 150 : 400");
   });
 });

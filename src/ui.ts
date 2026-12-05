@@ -162,7 +162,9 @@ export const reelProgress = (t: number): number => {
   return (REEL_CURVE[i] as number) + ((REEL_CURVE[i + 1] as number) - (REEL_CURVE[i] as number)) * (f - i);
 };
 
-export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true } = {}) {
+/** exact: the winning tile stops dead centre, so side-by-side reels (battles) land in one straight row, and the strip runs a touch past the
+ *  centre and eases back (settle) instead of stopping at a random point. Case opening keeps the slightly off-centre stop of a real reel. */
+export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, total = 56, winIndex = 46, sound = true, bare = true, exact = false } = {}) {
   const fillers = () => {
     const sum = pool.reduce((s, e) => s + e.weight, 0);
     let x = Math.random() * sum;
@@ -184,7 +186,8 @@ export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, tota
   const size = axis === 'x' ? cells[0].offsetWidth : cells[0].offsetHeight;
   const view = axis === 'x' ? host.clientWidth : host.clientHeight;
   // Where the strip comes to rest: the winning tile under the marker, a little off-centre like a real reel (never near a tile edge, so the result is unmistakable).
-  const target = view / 2 - (winIndex * step + size / 2) + (Math.random() - 0.5) * size * 0.56;
+  const target = view / 2 - (winIndex * step + size / 2) + (exact ? 0 : (Math.random() - 0.5) * size * 0.56);
+  const SETTLE_MS = exact ? 320 : 0, over = exact ? Math.min(size * 0.22, 26) : 0;      // overshoot this far in the direction of travel, then ease back
   const tf = (v: number): string => (axis === 'x' ? `translate3d(${v}px,0,0)` : `translate3d(0,${v}px,0)`);
   const dpr = globalThis.devicePixelRatio || 1, snap = (v: number): number => Math.round(v * dpr) / dpr;     // whole device pixels: art stays sharp while it moves
 
@@ -198,21 +201,29 @@ export function spinReel(host, pool, winner, { axis = 'x', duration = 5200, tota
       done = true;
       strip.style.transform = tf(snap(target));
       host.classList.remove('spinning');
-      setTimeout(() => { cells[winIndex].classList.add('reel-won'); host.classList.add('settled'); resolve(); }, 140);     // a short breath before the winner lights up
+      setTimeout(() => { cells[winIndex].classList.add('reel-won'); host.classList.add('settled'); resolve(); }, exact ? 60 : 140);     // a short breath before the winner lights up
     };
+    const end = target - over;                                         // the strip moves towards negative offsets: past the centre is further negative
     const frame = (now: number): void => {
       if (done) return;
       if (t0 < 0) t0 = now;
-      const t = Math.min(1, (now - t0) / duration), off = target * reelProgress(t);
+      const el = now - t0;
+      if (exact && el > duration) {                                       // settle: from just past the centre back onto it
+        const s = Math.min(1, (el - duration) / SETTLE_MS), k = 1 - Math.pow(1 - s, 3);
+        strip.style.transform = tf(snap(end + (target - end) * k));
+        if (s < 1) requestAnimationFrame(frame); else finish();
+        return;
+      }
+      const t = Math.min(1, el / duration), off = end * reelProgress(t);
       strip.style.transform = tf(snap(off));
       if (sound && step > 0) {
         const idx = Math.floor((view / 2 - off) / step);
         if (idx !== last) { if (last !== -1) sfx.tick(); last = idx; }
       }
-      if (t < 1) requestAnimationFrame(frame); else finish();
+      if (t < 1 || exact) requestAnimationFrame(frame); else finish();
     };
     requestAnimationFrame(frame);
-    setTimeout(finish, duration + 500);                    // a tab in the background pauses animation frames: still end on time
+    setTimeout(finish, duration + SETTLE_MS + 500);                    // a tab in the background pauses animation frames: still end on time
   });
 }
 

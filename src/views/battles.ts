@@ -3,7 +3,7 @@ import { state, save, debit, credit, round2, debitError, handoff } from '../stat
 import { bet, annotate, pickWeighted, floatsFor } from '../fair.js';
 import { watchableLiveBattles, shareBattleToChat, tellBalance, isLive, liveMe, createLiveBattle, joinLiveBattle, callLiveBot, leaveLiveBattle, getLiveBattle, openLiveBattles, myLiveBattles, liveBattleSeed, watchBattles, refundOnce, settleOnce, isSettled, onReconcile, type LiveBattle } from '../live.js';
 import { pushBet, pushDrop } from '../feed.js';
-import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, avatar, sleep, SPEEDS, reelMs, speedSeg, modal, itemArt, preloadImages, bringIntoView, roundPauseMs } from '../ui.js';
+import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, avatar, sleep, SPEEDS, ROUND_PAUSE, speedSeg, modal, itemArt, preloadImages, bringIntoView } from '../ui.js';
 import { sfx } from '../sfx.js';
 
 import { FORMATS, decide, shareOf } from '../battle-math.js';
@@ -43,12 +43,18 @@ function makeLobby() {
 }
 const lobbies = Array.from({ length: 8 }, makeLobby);
 
-async function createBattle(ids, format, mode, preBots = []) {
+/** A battle's pace: picked when it is created and the same for every player and viewer until it ends (0036). */
+const SPEED_LABEL = { normal: 'Normal', fast: 'Fast', turbo: 'Turbo' };
+const speedOf = (s): 'normal' | 'fast' | 'turbo' => (s === 'fast' || s === 'turbo' ? s : 'normal');
+/** A mode label that explains the mode when you hover over it (or focus it). */
+export const modeTag = (mode: string): string => `<span class="tag ${esc(mode)} has-tip" tabindex="0" data-tip="${esc(MODES[mode]?.desc ?? '')}">${esc(MODES[mode]?.label ?? mode)}</span>`;
+
+async function createBattle(ids, format, mode, preBots = [], speed = state.speed) {
   const cost = costOf(ids);
   if (!debit(cost)) { toast(debitError(cost), 'error'); return null; }
   sfx.click();
   if (isLive()) {
-    try { const r = await createLiveBattle(ids, format, mode); return { id: r.id }; }
+    try { const r = await createLiveBattle(ids, format, mode, speedOf(speed)); return { id: r.id }; }
     catch (e) { credit(cost); toast(e instanceof Error ? e.message : 'Could not create the battle', 'error'); return null; }
   }
   const size = FORMATS[format].size;
@@ -64,7 +70,7 @@ async function createBattle(ids, format, mode, preBots = []) {
   const id = `b${seq++}`;
   // Seats taken by lobby bots are already filled; the rest wait until you "Call bot".
   const joined = players.map((_, i) => i === 0 || i <= preBots.length);
-  const b = { id, ids, format, mode, players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false, viewers: 1 + Math.floor(Math.random() * 9) };
+  const b = { id, ids, format, mode, speed: speedOf(speed), players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false, viewers: 1 + Math.floor(Math.random() * 9) };
   annotate(entry, `${FORMATS[format].label} ${MODES[mode].label}: totals ${outcome.totals.map(fmt).join(' / ')}; winner(s) ${outcome.winners.map(i => players[i].name).join(', ')}`, `${tickets.flat().join(',')}|${floats[floats.length - 1].toFixed(6)}`);
   battles.set(id, b);
   return b;
@@ -89,7 +95,7 @@ const validBattle = (r: LiveBattle): boolean => !!FORMATS[r.format] && !!MODES[r
 function toBattle(r: LiveBattle): any {
   const me = liveMe();
   return {
-    live: true, id: r.id, ids: [...r.case_ids], format: r.format, mode: r.mode, cost: costOf(r.case_ids), hash: r.server_hash, clientSeed: r.client_seed,
+    live: true, id: r.id, ids: [...r.case_ids], format: r.format, mode: r.mode, speed: speedOf(r.speed), cost: costOf(r.case_ids), hash: r.server_hash, clientSeed: r.client_seed,
     players: r.seats.map(x => (x ? { name: x.name, bot: x.bot, uid: x.uid } : { name: '', bot: false, uid: null })),
     joined: r.seats.map(Boolean), me: r.seats.findIndex(x => !!x && x.uid === me), isCreator: r.creator === me,
     running: r.status === 'running', started: false, cancelled: r.status === 'cancelled', credited: false, viewers: r.seats.filter(Boolean).length,
@@ -173,7 +179,7 @@ export function renderCreate(el) {
       </div>
       <div class="bt2-bar">
         <div class="bt2-sum" id="sum"></div>
-        <div class="bt2-go"><div class="bt2-speed"><span class="muted small">Speed</span>${speedSeg(state.speed)}</div><button class="btn btn-primary btn-lg" id="createBtn" data-needs-auth="battle"></button></div>
+        <div class="bt2-go"><div class="bt2-speed" title="The battle keeps this speed from the first case to the last, the same for every player"><span class="muted small">Speed</span>${speedSeg(state.speed)}</div><button class="btn btn-primary btn-lg" id="createBtn" data-needs-auth="battle"></button></div>
       </div>
     </section>`;
 
@@ -332,7 +338,7 @@ export function renderList(el) {
     const more = l.ids.length > 5 ? `<em class="bt2-more">+${l.ids.length - 5}</em>` : '';
     return `<div class="bt2-lobby m-${l.mode}">
       <div class="bt2-lc">${l.ids.slice(0, 5).map(id => `<span class="bt2-mini" title="${esc(CASE[id].name)}">${caseArt(CASE[id])}</span>`).join('')}${more}</div>
-      <div class="bt2-lt"><span class="tag ${l.mode}">${MODES[l.mode].label}</span><b>${f.label}</b><small>${l.ids.length} round${l.ids.length === 1 ? '' : 's'}</small></div>
+      <div class="bt2-lt">${modeTag(l.mode)}<b>${f.label}</b><small>${l.ids.length} round${l.ids.length === 1 ? '' : 's'}</small></div>
       <div class="bt2-ls">${l.bots.map(b => avatar(b, 30)).join('')}${Array.from({ length: open }, () => '<span class="seat-empty">+</span>').join('')}</div>
       <div class="bt2-lcost"><b>${money(cost)}</b><small>Battle cost</small></div>
       <button class="btn btn-primary" data-id="${l.uid}" data-needs-auth="battle">${l.mine ? 'Open battle' : 'Join battle'}</button></div>`;
@@ -391,7 +397,7 @@ export function renderList(el) {
     const more = r.case_ids.length > 5 ? `<em class="bt2-more">+${r.case_ids.length - 5}</em>` : '';
     return `<div class="bt2-lobby m-${esc(r.mode)} ${done ? 'is-done' : 'is-running'}">
       <div class="bt2-lc">${r.case_ids.slice(0, 5).map(id => CASE[id] ? `<span class="bt2-mini" title="${esc(CASE[id].name)}">${caseArt(CASE[id])}</span>` : '').join('')}${more}</div>
-      <div class="bt2-lt"><span class="tag ${esc(r.mode)}">${MODES[r.mode]?.label ?? esc(r.mode)}</span><b>${f?.label ?? esc(r.format)}</b><small>${done ? `Finished · ${winners.length ? `${winners.map(esc).join(' & ')} won ${money(r.outcome!.pot)}` : 'settled'}` : `<span class="live-dot"></span> Running · started ${ago(r.started_at)}`}</small></div>
+      <div class="bt2-lt">${modeTag(r.mode)}<b>${f?.label ?? esc(r.format)}</b><small>${done ? `Finished · ${winners.length ? `${winners.map(esc).join(' & ')} won ${money(r.outcome!.pot)}` : 'settled'}` : `<span class="live-dot"></span> Running · started ${ago(r.started_at)}`}</small></div>
       <div class="bt2-ls">${seats.map(s => `<span title="${esc(s.name)}${s.bot ? ' (bot)' : ''}">${avatar(s.name, 30)}</span>`).join('')}</div>
       <div class="bt2-lcost"><b>${money(cost)}</b><small>Battle cost</small></div>
       <a class="btn ${done ? 'btn-ghost' : 'btn-primary'}" href="/battle/${esc(r.id)}">${done ? 'Replay' : 'Watch'}</a></div>`;
@@ -487,23 +493,22 @@ function drawBattle(el, b) {
   el.innerHTML = `
     <div class="bt-top">
       <a class="back" href="/battles">← Back to battles</a>
-      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><span class="tag ${b.mode}">${MODES[b.mode].label}</span></div>
-      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a><button class="btn btn-ghost btn-sm" id="shareB">Copy link</button>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
+      <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag has-tip" tabindex="0" data-tip="The speed was set when the battle was created and stays the same for everyone until it ends">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span></div></div>
+      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
     </div>
     <div class="bt-sub">
-      <div class="bt-total"><span class="muted small">Total</span><span id="pot">${money(0)}</span><span class="muted small">· cost ${fmt(b.cost)}</span></div>
+      <div class="bt-total"><span class="muted small">Total cost</span><span>${money(b.cost)}</span></div>
       <div class="bt-cases"><div class="cur-case" id="curCase"><b>${esc(CASE[b.ids[0]].name)}</b>${money(CASE[b.ids[0]].price)}</div>
         <div class="round-cases" id="roundCases">${b.ids.map((cid, i) => `<button class="mini-case" data-r="${i}" data-c="${cid}" title="${esc(CASE[cid].name)}: see contents">${caseArt(CASE[cid])}</button>`).join('')}</div>
         <span class="rcount" id="roundLbl">0/${R}</span></div>
-      <div class="bt-ctl">${speedSeg(state.speed)}</div>
     </div>
-    <div class="bt-status"><div><h2 id="bStatus">Waiting for players…</h2><span class="muted small">${MODES[b.mode].desc}</span></div>
+    <div class="bt-status"><div><h2 id="bStatus">Waiting for players…</h2></div>
       <div class="row lobby-ctl" id="lobbyCtl"><button class="btn btn-primary" id="callAll" data-needs-auth="battle">Call all bots</button><button class="btn btn-ghost" id="cancelB">Cancel battle</button></div></div>
     <div id="jpRoll"></div>
     ${P > 3 ? '<p class="bt-swipe muted small">Swipe sideways to see every player</p>' : ''}
     <div class="bt-board" style="--P:${P}"><div class="bt-board-in">
     <div class="battle-stage bt-stage ${teams ? 'teams' : ''}" style="--P:${P}">
-      <span class="stage-arrow l"></span><span class="stage-arrow r"></span><div class="stage-line"></div>
+      <span class="stage-arrow l" aria-hidden="true"></span><span class="stage-arrow r" aria-hidden="true"></span>
       <div class="bt-grid">${b.players.map((p, i) => `<div class="bt-reel ${hasSep(i) ? 'has-vs' : ''}" data-p="${i}" style="--pc:${PCOLORS[i]}"><div class="reel-host vreel" id="reel${i}">${seatHtml(i)}</div></div>`).join('')}</div>
     </div>
     <div class="bt-grid bt-players" style="--P:${P}">${b.players.map((p, i) => `<div class="pbar ${hasSep(i) ? 'has-vs' : ''}" id="pbar${i}" data-p="${i}" style="--pc:${PCOLORS[i]}">${pbarInner(i)}</div>`).join('')}</div>
@@ -511,7 +516,6 @@ function drawBattle(el, b) {
     </div></div>`;
 
   const colsOf = p => $$(`[data-p="${p}"]`, el);
-  $('#shareB', el).onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast('Battle link copied'); } catch { toast('Copy the address bar to share'); } };
   const chatB = $('#chatB', el) as HTMLButtonElement | null;
   if (chatB) chatB.onclick = async () => {                                   // a battle card in the chat for everyone (0035)
     chatB.disabled = true;
@@ -520,7 +524,9 @@ function drawBattle(el, b) {
     finally { setTimeout(() => { chatB.disabled = false; }, 3000); }
   };
 
-  $$('.speed-seg button', el).forEach(btn => btn.onclick = () => { state.speed = btn.dataset.speed; save(); $$('.speed-seg button', el).forEach(x => x.classList.toggle('active', x === btn)); });
+  // The battle's own pace; only someone whose system asks for less motion sees the quickest one.
+  const reduced = (() => { try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
+  const SPD = reduced ? 'turbo' : speedOf(b.speed);
 
   // Click any case in the round strip to see what's inside it.
   $$('#roundCases .mini-case', el).forEach(m => m.onclick = () => {
@@ -644,7 +650,7 @@ function drawBattle(el, b) {
     const at = f => W / 2 - (LAND * W + f * W);
     track.style.transform = `translate3d(${W / 2 - W * 0.5}px,0,0)`;
     void track.offsetWidth;
-    const ms = state.speed === 'turbo' ? 1800 : state.speed === 'fast' ? 3000 : 4800;
+    const ms = SPD === 'turbo' ? 1800 : SPD === 'fast' ? 3000 : 4800;
     track.style.transition = `transform ${ms}ms cubic-bezier(.1,.65,.1,1)`;
     track.style.transform = `translate3d(${at(b.jackpotF)}px,0,0)`;
     sfx.click();
@@ -697,7 +703,7 @@ function drawBattle(el, b) {
         if (!live()) { ov.remove(); return; }
         ov.innerHTML = `<b class="cd-num">${String(n).padStart(2, '0')}</b><span>Waiting for block</span><code>#${block.toLocaleString('en-US')}</code>`;
         sfx.tick();
-        await sleep(state.speed === 'turbo' ? 350 : 750);
+        await sleep(SPD === 'turbo' ? 350 : 750);
       }
       ov.classList.add('out');
       setTimeout(() => ov.remove(), 300);
@@ -711,9 +717,9 @@ function drawBattle(el, b) {
       $('#roundLbl', el).textContent = `${r + 1}/${b.ids.length}`;
       b.players.forEach((_, p) => $(`#slot${p}_${r}`, el).classList.add('active'));
       $('#bStatus', el).textContent = `${replay ? 'Replay · ' : ''}Round ${r + 1} of ${b.ids.length}`;
-      const dur = Math.round(reelMs() * 0.6);
+      const dur = Math.round(SPEEDS[SPD] * 0.6);
       await preloadImages(c.entries.map(e => e.item));                  // the reels start with every picture in place
-      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi() })));
+      await Promise.all(b.players.map((_, p) => spinReel($(`#reel${p}`, el), c.entries, b.results[p][r], { axis: 'y', duration: dur, total: 40, winIndex: 34, sound: p === mi(), exact: true })));
       if (!live()) return;
       const top = Math.max(...b.players.map((_, p) => b.results[p][r].value));
       b.players.forEach((_, p) => {
@@ -734,9 +740,8 @@ function drawBattle(el, b) {
       const lowWins = b.mode === 'crazy' || b.mode === 'crazyjackpot';
       const best = lowWins ? Math.min(...vals) : Math.max(...vals);
       b.players.forEach((_, p) => $(`#reel${p} .reel-won`, el)?.classList.add(vals[p] === best ? 'best' : 'worse'));
-      $('#pot', el).innerHTML = money(running.reduce((s, v) => s + v, 0));
       sfx.tick();
-      await sleep(roundPauseMs());                                      // let everyone read what was pulled before the next case starts
+      await sleep(ROUND_PAUSE[SPD]);                                      // let everyone read what was pulled before the next case starts
     }
     if (!live()) return;
 
@@ -759,10 +764,7 @@ function drawBattle(el, b) {
       $(`#tot${p}`, el).innerHTML = money(w ? share : 0);
     });
     const won = mi() >= 0 && b.winners.includes(mi());
-    $('#bStatus', el).innerHTML = b.mode === 'group' ? `Pot split: ${money(share)} each`
-      : won ? `You won ${money(share)}!`
-      : teams ? `Team ${teamOf(b.winners[0]) + 1} won the pot`
-      : `${esc(b.players[b.winners[0]].name)} won the pot`;
+    $('#bStatus', el).textContent = '';                                // the winners are marked on the player bars
     // Confetti over the winning column(s), like the reference sites.
     b.winners.forEach(p => burstOver($(`.bt-reel[data-p="${p}"]`, el), PCOLORS[p]));
     if (!replay) { if (won && b.mode !== 'group') sfx.big(); else if (won) sfx.win(); else sfx.lose(); }
@@ -773,10 +775,10 @@ function drawBattle(el, b) {
       ${canUpgrade ? `<button class="btn btn-cash" id="upWin">${icon('upgrade')} Upgrade win</button>` : ''}
       <button class="btn btn-primary" id="rematch" data-needs-auth="battle">Recreate ${money(b.cost)}</button></div>`);
     $('#replay', el).onclick = () => play(true);
-    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; go('/battles/create'); };
+    $('#editB', el).onclick = () => { draft = { ids: [...b.ids], format: b.format, mode: b.mode }; state.speed = speedOf(b.speed); save(); go('/battles/create'); };
     if (canUpgrade) $('#upWin', el).onclick = () => { handoff.upgradeCoins = share; go('/upgrade'); };
     $('#rematch', el).onclick = async () => {
-      const nb = await createBattle(b.ids, b.format, b.mode, b.live ? [] : b.players.filter(p => p.bot).map(p => p.name));
+      const nb = await createBattle(b.ids, b.format, b.mode, b.live ? [] : b.players.filter(p => p.bot).map(p => p.name), speedOf(b.speed));
       if (nb) go(`/battle/${nb.id}`);
     };
   };

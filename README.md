@@ -57,7 +57,7 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 ## Tech stack
 
 - **TypeScript** with **Vite**, no UI framework: each page is a plain module that renders into the document.
-- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 39 SQL migration files.
+- **Supabase**: Postgres, Auth, Realtime and Edge Functions (Steam sign-in), with 40 SQL migration files.
 - **Vitest** with happy-dom for the pages, PGlite to run every migration in an in-process Postgres, and **Playwright** for page checks in a real browser.
 - Every page has its own address (`/crash`, `/case/starter`) and its code loads when the page is first opened; fonts are served by the site itself.
 - Hosted as two static sites on **Vercel** (game and admin), each with its own strict security headers.
