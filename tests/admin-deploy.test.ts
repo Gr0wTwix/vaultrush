@@ -26,6 +26,7 @@ describe('vercel.admin.json', () => {
     expect(all.get('x-content-type-options')).toBe('nosniff');
     expect(all.get('x-robots-tag')).toMatch(/noindex/);
     expect(all.get('permissions-policy')).toMatch(/camera=\(\)/);
+    expect(all.get('permissions-policy')).toMatch(/browsing-topics=\(\)/);
     expect(all.get('cross-origin-opener-policy')).toBe('same-origin');
   });
 

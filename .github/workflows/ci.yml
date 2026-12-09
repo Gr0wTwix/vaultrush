@@ -10,6 +10,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# the job only reads the code, so its token gets nothing more
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest

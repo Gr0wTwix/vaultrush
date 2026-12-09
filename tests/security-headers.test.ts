@@ -19,6 +19,7 @@ describe('vercel.json (the game site)', () => {
     expect(h.get('x-content-type-options')).toBe('nosniff');
     expect(h.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
     expect(h.get('permissions-policy')).toMatch(/camera=\(\)/);
+    expect(h.get('permissions-policy')).toMatch(/browsing-topics=\(\)/);
     expect(csp['frame-ancestors']).toEqual(["'none'"]);
   });
   it('runs only its own scripts, and talks only to itself and the database (https and realtime)', () => {
