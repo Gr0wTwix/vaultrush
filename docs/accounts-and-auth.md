@@ -76,5 +76,5 @@ Standard Supabase OAuth. It needs a Google Cloud OAuth client (type Web applicat
 ## Signing out and deleting an account
 
 - Log out: clears the active account (browser mode) or the Supabase session, then reloads.
-- Cloud account deletion (Account, Cloud Account): `delete_account()` anonymises the profile and zeroes the wallet; the `close-login` function then scrambles the login email and bans it. Bets and ledger rows stay without a name as financial records.
+- Cloud account deletion (Account, Cloud Account): `delete_account()` anonymises the profile and zeroes the wallet; the `close-login` function then scrambles the login email, removes what the sign-in stored on the login (Steam id, name and picture; Google name and picture; the sign-up username) and bans it. The auth server only removes metadata keys that are sent as null, so the function sends every key that way (`supabase/functions/_shared/erase.ts`, `tests/close-login.test.ts`). The copy of a Google profile in the auth server's own identities table is not cleared by it. Bets and ledger rows stay without a name as financial records.
 - Data export: `export_my_data()` returns the player's own data as JSON.
