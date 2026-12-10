@@ -36,3 +36,5 @@ grant select (id, user_id, display_name, body, created_at, is_staff, removed_at,
 
 -- The policy filters on user_id, and so do the chat's rate limits (0020, 0021) on every message. round_bets already has round_bets_user.
 create index if not exists chat_messages_user on public.chat_messages (user_id, created_at desc);
+-- 0020 made the same index under another name (chat_user_time). One is enough: every chat message would have to update both.
+drop index if exists public.chat_user_time;

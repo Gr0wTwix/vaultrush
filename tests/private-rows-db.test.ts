@@ -158,6 +158,10 @@ describe('0039 itself', () => {
     await db.exec(readFileSync(new URL('../supabase/migrations/0039_private_rows.sql', import.meta.url), 'utf8'));
     expect(await snap()).toEqual(a);
   });
+  it('leaves one index on a player\'s chat messages by time, not a second copy under the name 0020 gave it', async () => {
+    const idx = await sql(`select indexname from pg_indexes where schemaname = 'public' and tablename = 'chat_messages' and indexdef like '%(user_id, created_at DESC)%'`);
+    expect(idx).toEqual([{ indexname: 'chat_messages_user' }]);
+  });
   it('leaves both tables in the realtime feed, so a player\'s own rows still arrive at once', async () => {
     const t = (await sql(`select tablename from pg_publication_tables where pubname = 'supabase_realtime'`)).map(r => r.tablename);
     expect(t).toEqual(expect.arrayContaining(['chat_messages', 'round_bets']));
