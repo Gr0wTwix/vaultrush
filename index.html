@@ -10,6 +10,10 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
+  <!-- The two fonts every page starts with, fetched at once instead of when the style sheet asks for them: text that is first drawn in a stand-in
+       font and then swapped changes its line breaks, and the page below it jumps. The build gives these files their fingerprinted address. -->
+  <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="/node_modules/@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2" crossorigin>
   <!-- Link previews. The site address in these tags is filled in at build time from the host's production address
        (vite.config.ts); a build without one drops the tags that need a full address. -->
   <meta property="og:type" content="website">

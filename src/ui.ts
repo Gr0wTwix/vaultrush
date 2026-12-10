@@ -46,9 +46,11 @@ export function itemCard(item, { compact = false, extra = '', cls = '', eager = 
   </div>`;
 }
 
-/** The picture of a case (assets/cases/<id>.webp, set in src/data.ts). */
-export function caseArt(c, size = '') {
-  return `<img class="case-art case-img ${size}" src="${c.img || NO_PICTURE}" alt="" loading="lazy" decoding="async" draggable="false" data-fallback="grey">`;
+/** The picture of a case (assets/cases/<id>.webp, set in src/data.ts). Every case picture is square (640 x 640): width and height tell the browser
+ *  the shape before the file arrives, so the page does not jump when it does (the style sheet still decides the shown size). `eager` is for
+ *  pictures at the top of a page, which should not wait for the lazy loader. */
+export function caseArt(c, size = '', eager = false) {
+  return `<img class="case-art case-img ${size}" src="${c.img || NO_PICTURE}" alt="" width="640" height="640" loading="${eager ? 'eager' : 'lazy'}" decoding="async" draggable="false" data-fallback="grey">`;
 }
 
 const AV_COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac'];
@@ -57,7 +59,7 @@ export function avatar(name, size = 28) {
   const col = name === state.name ? '#c6ff3d' : AV_COLORS[Math.abs(hsh) % AV_COLORS.length];
   // The signed-in player's own picture (from Steam or Google) replaces the initial. Only https image URLs are used.
   const pic = name === state.name && typeof state.avatar === 'string' && /^https:\/\//.test(state.avatar) ? state.avatar : '';
-  if (pic) return `<span class="avatar has-img" style="--av:${col};width:${size}px;height:${size}px;font-size:${size * 0.42}px">${esc(name[0].toUpperCase())}<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer" loading="lazy" data-fallback="remove"></span>`;
+  if (pic) return `<span class="avatar has-img" style="--av:${col};width:${size}px;height:${size}px;font-size:${size * 0.42}px">${esc(name[0].toUpperCase())}<img src="${esc(pic)}" alt="" width="${size}" height="${size}" referrerpolicy="no-referrer" loading="lazy" data-fallback="remove"></span>`;
   return `<span class="avatar" style="--av:${col};width:${size}px;height:${size}px;font-size:${size * 0.42}px">${esc(name[0].toUpperCase())}</span>`;
 }
 

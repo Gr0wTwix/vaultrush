@@ -1,7 +1,7 @@
 :root {
   --bg: #090d15; --bg2: #0d1320; --panel: #111827; --panel2: #172033; --panel3: #1d2840;
   --line: #222d45; --line2: #2c3a58;
-  --text: #e8edf7; --muted: #8592ab; --dim: #5b6782;
+  --text: #e8edf7; --muted: #8592ab; --dim: #75819f;
   --accent: #c6ff3d; --accent-ink: #10160a; --cyan: #33d6ff; --gold: #ffc53d; --red: #ff4d5e; --green: #3dffa0;
   --radius: 14px; --radius-sm: 10px;
   --display: 'Oxanium Variable', 'Oxanium', 'Inter Variable', 'Inter', system-ui, sans-serif;
@@ -31,7 +31,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .app { position: relative; z-index: 1; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--chatw); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100vh; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; gap: 18px; }
 .main { min-width: 0; display: flex; flex-direction: column; overflow-x: clip; }
-.view { padding: 22px 26px 40px; display: flex; flex-direction: column; gap: 22px; flex: 1; animation: fadeIn .25s ease; }
+/* min-height: the page area fills the screen before its page is drawn, so the footer starts below the screen and never moves through it while a page loads. */
+.view { padding: 22px 26px 40px; display: flex; flex-direction: column; gap: 22px; flex: 1; min-height: 100vh; animation: fadeIn .25s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } }
 .chat { position: sticky; top: 0; height: 100vh; background: var(--bg2); border-left: 1px solid var(--line); display: flex; flex-direction: column; }
 

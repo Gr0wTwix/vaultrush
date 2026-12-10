@@ -7,12 +7,12 @@ How Vaultrush is tested, how to add tests, and what to check by hand before a re
 | Command | What it runs |
 |---|---|
 | `npm run typecheck` | TypeScript, loose config for the whole app and strict config for the game core |
-| `npm test` | Every unit and database test (about 1,130 in 82 files), usually 15 to 20 seconds |
-| `npm run test:e2e` | Page checks in a real browser (Playwright, Chromium): every page at phone (375 px) and desktop (1440 px) width must fit the screen and log no errors. Builds its own copy without a database into `dist-e2e/` |
+| `npm test` | Every unit and database test (about 1,250 in 95 files), usually under a minute |
+| `npm run test:e2e` | Page checks in a real browser (Playwright, Chromium): every page at phone (375 px) and desktop (1440 px) width must fit the screen, log no errors and not jump while it loads (layout shift under 0.1); the build's files must come from `/immutable/` and no source map may be published. Builds its own copy without a database into `dist-e2e/` |
 | `npx vitest run tests/<file>.test.ts` | One file |
 | `npm run build` and `npm run build:admin` | The production builds (each also type-checks) |
 
-GitHub CI runs the typecheck, the tests, the build and the page checks on every push to every branch (`.github/workflows/ci.yml`). There is no lint script.
+GitHub CI runs the typecheck, the tests, both builds (game and admin) and the page checks on every push to every branch (`.github/workflows/ci.yml`). There is no lint script.
 
 ## Kinds of tests
 
@@ -23,7 +23,7 @@ GitHub CI runs the typecheck, the tests, the build and the page checks on every 
 | Page against a fake server | happy-dom, `vi.mock('../src/backend.js')` replaces `call` | `wallet-client.test.ts`, `rg-server.test.ts`, `admin-app.test.ts` |
 | Screens | happy-dom, render a view into a `<main>` and click | `reference-ideas.test.ts`, `audit-fixes.test.ts` |
 | Configuration guards | node, read files | `security-headers.test.ts`, `admin-deploy.test.ts`, `mobile-css.test.ts` |
-| Pages in a browser | Playwright with Chromium, the built site served by `vite preview` | `tests/e2e/pages.spec.ts` (layout and console errors; happy-dom has no layout, so this is where a page that sticks out on phones is caught) |
+| Pages in a browser | Playwright with Chromium, the built site served by `vite preview` | `tests/e2e/pages.spec.ts` (layout, layout shift and console errors; happy-dom has no layout, so this is where a page that sticks out on phones, or a footer that jumps through the screen while the page loads, is caught) |
 
 ## Writing a test
 
@@ -39,6 +39,7 @@ GitHub CI runs the typecheck, the tests, the build and the page checks on every 
 - **Without the real database:** run the site with the Supabase variables set to empty strings (they then override `.env`), register a throw-away local account and play freely. Nothing reaches the real project.
 - **Security headers:** build, then serve `dist` with the headers from `vercel.json` (a tiny Node static server is enough) and watch for `securitypolicyviolation` events and console errors on every page.
 - **Phones:** check at 375 px wide; look for sideways scrolling, clipped text and controls hidden behind the bottom bar.
+- **Layout shift:** collect the browser's `layout-shift` entries from the start of the page (a `PerformanceObserver` added before any script runs, as `tests/e2e/pages.spec.ts` does) and look at their sources, not only the total: the loading screen hides a jump from the eye but not from the measurement. What keeps the pages still is listed in `tests/layout-shift.test.ts`: the page area fills the screen before its page is drawn, pictures carry their width and height, the two start-up fonts are preloaded, and the footer is drawn after the first page.
 
 ## Before a release (by hand)
 

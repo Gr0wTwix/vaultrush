@@ -22,7 +22,7 @@ describe('loading screen markup', () => {
   });
   it('is removed once the first page is drawn, and also when start-up fails', () => {
     const app = readFileSync(resolve(__dirname, '..', 'src', 'app.ts'), 'utf8');
-    expect(app).toMatch(/route\(\);[^\n]*\s*void hideSplash\(\);/);
+    expect(app).toMatch(/void route\(\)\.finally\(renderFooter\);[^\n]*\s*void hideSplash\(\);/);     // the first page, then the footer under it, then the screen goes
     expect(app).toMatch(/boot\(\)\.catch\(err => \{[^}]*hideSplash\(\)/);
   });
 });
