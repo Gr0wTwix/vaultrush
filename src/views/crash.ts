@@ -7,6 +7,7 @@ import { sfx } from '../sfx.js';
 import { roundsOn, liveMe } from '../live.js';
 import { advanceRound, serverNow, confirmedNow, liveElapsed, crashBet, crashCancel, crashCashout, roundBets, recentResults, watchRounds, watchRoundBets, payBet, recordFinished, settleLater, normBet, type Round, type RoundBet } from '../rounds.js';
 import { GS } from '../game-settings.js';
+import { dockBetBar } from '../betbar.js';
 
 const GROWTH = CRASH_GROWTH;            // multiplier = e^(GROWTH * ms)
 const AFTER_MS = 3500;                                         // the betting window is GS.crashBetMs (admin setting, 0025)
@@ -46,6 +47,7 @@ export function render(el) {
   const multEl = $('#mult', el), act = $('#actBtn', el), hint = $('#hint', el);
   const amt = $('#amt', el), auto = $('#auto', el);
   wireAmount(el, amt, () => state.balance);
+  const undock = dockBetBar(el, [amt.closest('.field'), act]);       // on a phone: the stake and the bet / cash-out button stay in reach
   el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { auto.value = b.dataset.q; });
   $$('#part button', el).forEach(b => b.onclick = () => { part = +b.dataset.p; $$('#part button', el).forEach(x => x.classList.toggle('active', x === b)); updateButton(); });
 
@@ -333,6 +335,7 @@ export function render(el) {
   loop();
 
   return () => {
+    undock();
     alive = false; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tick); ro.disconnect();
     if (LIVE) {
       stops.forEach(stop => stop());

@@ -568,3 +568,30 @@ table.bets { width: 100%; border-collapse: collapse; font-size: 13px; }
 .site-notice.ann { position: relative; padding-right: 44px; }
 .ann-x { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: inherit; opacity: .7; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
 .ann-x:hover, .ann-x:focus-visible { opacity: 1; }
+
+/* ---------- the bet bar: on a phone a game's stake and main button stay within reach (src/betbar.ts moves the game's own elements in) ----------
+   Sticky, not fixed: it rides just above the bottom menu while the page scrolls and comes to rest at the end of the page area, above the footer.
+   While the on-screen keyboard is open, --kb (set by betbar.ts) lifts it above the keyboard. Only phones have one: on wide screens nothing moves. */
+.betbar { position: sticky; bottom: max(calc(62px + env(safe-area-inset-bottom, 0px)), var(--kb, 0px)); z-index: 30; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px;
+  margin: auto -16px -30px; padding: 10px 16px; background: rgba(13, 19, 32, .97); border-top: 1px solid var(--line2); box-shadow: 0 -14px 26px rgba(0, 0, 0, .4); }
+.betbar > * { margin: 0; }
+.betbar > .field { flex: 1 1 200px; min-width: 0; gap: 0; }
+.betbar > .field > label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* still read out by a screen reader */
+.betbar .amount { min-height: 48px; }
+.betbar .amount input { width: 100%; font-size: 16px; }            /* 16 px: a phone does not zoom the page when the field is tapped */
+.betbar .amount button { min-width: 36px; min-height: 44px; padding: 8px 6px; }
+.betbar > .btn { flex: 1 1 130px; width: auto; min-height: 48px; padding-inline: 12px; white-space: normal; line-height: 1.15; }
+.betbar > .seg { flex: 0 0 auto; align-self: center; }
+.betbar > .seg button { min-width: 34px; min-height: 44px; padding-inline: 4px; }
+.betbar > .dbl-amt { flex: 1 1 40%; min-width: 0; min-height: 46px; }        /* Double: the stake and 1/2 2x Max fill the first row, the four lanes the second */
+.betbar > .dbl-amt input { font-size: 16px; }
+.betbar > .dbl-chips { flex: 1 1 40%; flex-wrap: nowrap; justify-content: space-around; }
+.betbar .dbtn { height: 44px; min-width: 40px; }
+.betbar .dbtn.ghost { min-width: 36px; }
+.betbar > .lane-btn { flex: 1 1 20%; width: auto; margin: 0; min-width: 0; min-height: 54px; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; text-align: center; }
+.betbar > .lane-btn .lb-ic svg { width: 18px; height: 18px; }
+.betbar > .lane-btn .lb-txt { flex: none; font-size: 0; }           /* "Place bet" stays in the button's name; the colour is what is shown */
+.betbar > .lane-btn .lb-txt small { font-size: 10px; opacity: .9; }
+.betbar > .lane-btn b { padding: 1px 8px; font-size: 12px; }
+.betbar > .lane-btn kbd { display: none; }                          /* key hints are for keyboards */
+body.has-betbar .toasts { bottom: calc(74px + var(--betbar-h, 72px) + env(safe-area-inset-bottom, 0px)); }

@@ -4,6 +4,7 @@ import { bet, annotate, plinkoTable, plinkoPath } from '../fair.js';
 import type { Risk } from '../types.js';
 import { pushBet } from '../feed.js';
 import { $, $$, fmt, money, icon, toast, amountField, wireAmount } from '../ui.js';
+import { dockBetBar } from '../betbar.js';
 import { sfx } from '../sfx.js';
 import { serverWallet, plinkoDrop } from '../wallet.js';
 
@@ -60,6 +61,7 @@ export function render(el) {
   const ro = new ResizeObserver(resize); ro.observe(cv); resize();
 
   wireAmount(el, amt, () => state.balance, drawTotal);
+  const undock = dockBetBar(el, [amt.closest('.field'), $('#drop', el)]);       // on a phone: the stake and Drop stay in reach while the board is watched
   $('#balls', el).oninput = e => { $('#ballsV', el).textContent = e.target.value; drawTotal(); };
   const lockable = () => balls.some(b => !b.done);
   $$('#risk button', el).forEach(b => b.onclick = () => { if (lockable()) return toast('Wait for the balls to land', 'error'); risk = b.dataset.r; $$('#risk button', el).forEach(x => x.classList.toggle('active', x === b)); drawBuckets(); });
@@ -173,5 +175,5 @@ export function render(el) {
 
   drawTotal();
   // Balls still falling when you leave are paid out immediately.
-  return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect(); balls.filter(b => !b.done).forEach(b => { b.done = true; const p = b.paid ?? round2(b.amount * b.mult); if (p > 0) credit(p); pushBet({ user: state.name, game: 'Plinko', amount: b.amount, multi: b.mult, payout: p, mine: true }); }); };
+  return () => { undock(); alive = false; cancelAnimationFrame(raf); ro.disconnect(); balls.filter(b => !b.done).forEach(b => { b.done = true; const p = b.paid ?? round2(b.amount * b.mult); if (p > 0) credit(p); pushBet({ user: state.name, game: 'Plinko', amount: b.amount, multi: b.mult, payout: p, mine: true }); }); };
 }

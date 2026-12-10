@@ -3,6 +3,7 @@ import { state, save, debit, addItems, round2, debitError, handoff, emit } from 
 import { bet, annotate } from '../fair.js';
 import { pushDrop, pushBet } from '../feed.js';
 import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, openMs, preloadImages, bringIntoView, riskBadge } from '../ui.js';
+import { dockBetBar } from '../betbar.js';
 import { sfx } from '../sfx.js';
 import { eyeBtn } from '../preview.js';
 import { serverWallet, openCases, releaseItems } from '../wallet.js';
@@ -102,6 +103,7 @@ export function renderCase(el, id) {
 
   const reels = $('#reels', el);
   const openBtn = $('#openBtn', el);
+  const undock = dockBetBar(el, [$('#count', el), openBtn]);       // on a phone: how many and Open stay in reach, also after the reels have scrolled into view
   const drawIdle = () => {
     openBtn.innerHTML = `Open ${count > 1 ? `${count}× ` : ''}for ${money(round2(c.price * count))}`;
     reels.className = `reels n${count}`;
@@ -195,5 +197,5 @@ export function renderCase(el, id) {
     b?.click();
     setTimeout(() => { if (alive) openBtn.click(); }, 50);
   }
-  return () => { alive = false; releaseItems(held); };               // leaving mid-spin: the items are in the inventory, show them
+  return () => { undock(); alive = false; releaseItems(held); };               // leaving mid-spin: the items are in the inventory, show them
 }

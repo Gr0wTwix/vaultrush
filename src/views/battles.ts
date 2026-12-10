@@ -4,6 +4,7 @@ import { bet, annotate, pickWeighted, floatsFor } from '../fair.js';
 import { watchableLiveBattles, shareBattleToChat, tellBalance, isLive, liveMe, createLiveBattle, joinLiveBattle, callLiveBot, leaveLiveBattle, getLiveBattle, openLiveBattles, myLiveBattles, liveBattleSeed, watchBattles, refundOnce, settleOnce, isSettled, onReconcile, type LiveBattle } from '../live.js';
 import { pushBet, pushDrop } from '../feed.js';
 import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, avatar, sleep, SPEEDS, ROUND_PAUSE, speedSeg, modal, itemArt, preloadImages, bringIntoView } from '../ui.js';
+import { dockBetBar } from '../betbar.js';
 import { sfx } from '../sfx.js';
 
 import { FORMATS, decide, shareOf } from '../battle-math.js';
@@ -313,7 +314,7 @@ export function renderCreate(el) {
     if (b) go(`/battle/${b.id}`);
   };
   drawFormats(); drawModes(); drawPicked();
-
+  return dockBetBar(el, [$('#createBtn', el)]);                      // on a phone the button (it shows the cost) stays in reach while cases are picked
 }
 
 /** Landing page of Case battles: only the open battles, with a button that opens the creator. */

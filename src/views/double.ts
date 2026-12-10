@@ -5,6 +5,7 @@ import { bet, annotate, doubleRoll, doubleColor, doubleWins, DOUBLE_PAY, DOUBLE_
 import type { DoubleLane } from '../types.js';
 import { pushBet } from '../feed.js';
 import { $, $$, fmt, money, icon, toast, avatar, esc, confetti, coin } from '../ui.js';
+import { dockBetBar } from '../betbar.js';
 import { sfx } from '../sfx.js';
 import { serverWallet } from '../wallet.js';
 import { pot, potOn } from '../pot.js';
@@ -140,6 +141,8 @@ export function render(el) {
     drawLanes(); drawTop();
   };
   $$('[data-bet]', el).forEach(b => b.onclick = () => place(b.dataset.bet, round2(+amt.value)));
+  // On a phone the stake, 1/2 2x Max and the four lane buttons stay in reach; each lane keeps its totals and its list of players.
+  const undock = dockBetBar(el, [$('.dbl-amt', el), $$('.dbl-chips', el)[1], ...$$('[data-bet]', el)]);
 
   const onKey = e => {
     if (e.target.matches('input, textarea')) return;
@@ -344,6 +347,7 @@ export function render(el) {
   drawTop(); if (LIVE) startLive(); else startBetting(); tick();
 
   return () => {
+    undock();
     alive = false; clearTimeout(timer); clearTimeout(rtimer); cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey);
     if (LIVE) {
       stops.forEach(stop => stop());

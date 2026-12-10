@@ -5,6 +5,7 @@ import { $, $$, fmt, money, icon, coin, toast, avatar, esc } from '../ui.js';
 import { randomBot } from '../data.js';
 import { sfx } from '../sfx.js';
 import { createFx } from '../fx.js';
+import { dockBetBar } from '../betbar.js';
 import { serverWallet, minesStart, minesPick, minesCashout, minesCancel, minesActive, type MinesEnd } from '../wallet.js';
 
 const GEM = `<svg class="gem-svg" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gemA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4ffd0"/><stop offset=".45" stop-color="#c6ff3d"/><stop offset="1" stop-color="#5fa800"/></linearGradient></defs>
@@ -102,6 +103,7 @@ export function render(el) {
     tiles = $$('.tile', board);
   };
   buildBoard();
+  const undock = dockBetBar(el, [amt.closest('.field'), act]);       // on a phone: the stake and Start game / Cash out stay in reach under the board
   const locked = () => game && !game.over;
   const setMines = n => { mineCount = Math.max(1, Math.min(N - 1, Math.round(n) || 1)); $('#mcI', el).value = mineCount; $('#mcI', el).max = N - 1; stats(); };
 
@@ -332,6 +334,7 @@ export function render(el) {
   stats();
   // Leaving mid-game: cash out what's revealed, or refund if no tile was picked yet.
   return () => {
+    undock();
     clearInterval(liveTimer);
     clearTimers();
     if (game && !game.over) {

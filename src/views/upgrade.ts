@@ -7,6 +7,7 @@ import { sleep, wireAmount, $, $$, fmt, money, itemCard, toast, icon, coin, conf
 import { sfx } from '../sfx.js';
 import { randomBot } from '../data.js';
 import { serverWallet, upgradeItem, releaseItems } from '../wallet.js';
+import { dockBetBar } from '../betbar.js';
 
 const liveUps = [];
 function simUp() {
@@ -84,6 +85,7 @@ export function render(el) {
   if (simulating() && !liveUps.some(u => !u.mine)) for (let i = 0; i < 6; i++) liveUps.push(simUp());
   drawLiveUp();
   const liveTimer = setInterval(() => { if (simulating()) pushLiveUp(simUp()); }, 3800);
+  const undock = dockBetBar(el, [$('#upBtn', el)]);                 // on a phone the button (it shows the chance) stays in reach while stake and target are picked
   let tq = '', tType = '', tRar = '', tMax = Infinity;
   // The price slider runs from 1 to 100,000 coins on a log scale; the far right means no limit. (Idea from SkinRave's upgrader.)
   const priceOf = (v: number): number => (v >= 100 ? Infinity : Math.round(10 ** (v / 20) * 100) / 100);
@@ -304,5 +306,5 @@ export function render(el) {
   // Items that came from an upgrade are not bundled with the page: fetch the ones the inventory holds, then show them.
   void ensureItems(state.inv.map(e => e.id));
   const offItems = on('items:loaded', () => { if (alive) { drawInv(); drawStage(); } });
-  return () => { alive = false; autoRunning = false; clearInterval(liveTimer); clearTimeout(searchTimer); offItems(); releaseItems(held); };
+  return () => { undock(); alive = false; autoRunning = false; clearInterval(liveTimer); clearTimeout(searchTimer); offItems(); releaseItems(held); };
 }
