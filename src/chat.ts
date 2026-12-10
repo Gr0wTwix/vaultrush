@@ -1,5 +1,6 @@
-// Chat with coin rain. With live games on it is the real shared chat (Supabase realtime for a player; read-only and asked again every few seconds for a
-// visitor who is not signed in, 0033); without a database, or one that does not let visitors watch, it is simulated.
+// Chat with coin rain. With live games on it is the real shared chat (read-only for a visitor who is not signed in, 0033). On a site with a database
+// the room is never simulated: until the real chat is there the box says "connecting", and if it does not come it says the chat is not available.
+// Only a site without a database (browser-only play) shows the simulated room, and says that it is simulated.
 import { state, credit, logTx, save, emit, on, requireLogin } from './state.js';
 import { isLive, isWatching, recentChat, sendChat, watchChat, onOnline, chatStatus, reportChat, type ChatRow } from './live.js';
 import { joinRain, rainNow, watchRains } from './events.js';
@@ -16,7 +17,7 @@ const levelOf = n => 5 + (n.length * 7) % 60;
 
 export function initChat(root) {
   root.innerHTML = `
-    <div class="chat-head"><div class="chat-title">${icon('chat')} Chat</div><div class="online"><span class="live-dot"></span><b id="onlineCount">…</b> online</div></div>
+    <div class="chat-head"><div class="chat-title">${icon('chat')} Chat</div><div class="online"><span class="live-dot"></span><b id="onlineCount">…</b> online<span class="online-note" id="onlineNote"></span></div></div>
     <div class="rain" id="rain" hidden></div>
     <a class="pool-promo" href="/double" id="poolPromo"><div><b>Triple Green</b><span>Here's your chance for the <b id="poolAmt"></b> pool!</span></div><span class="btn btn-primary btn-sm">Play Double</span></a>
     <div class="chat-pin" id="chatPin" hidden></div>
@@ -99,14 +100,22 @@ export function initChat(root) {
   let botT: ReturnType<typeof setTimeout> | undefined, onlineT: ReturnType<typeof setInterval> | undefined, rainT: ReturnType<typeof setTimeout> | undefined, fallbackT: ReturnType<typeof setTimeout> | undefined;
   let online = 412, simulated = false;
   const botTalk = () => { if (isLive()) return; add(randomBot(), LINES[Math.floor(Math.random() * LINES.length)]); botT = setTimeout(botTalk, 3500 + Math.random() * 6000); };
-  /** The simulated room: bot chatter, a drifting online count, coin rain. Only for visitors with no live chat to show. */
+  /** What can be typed: the real chat ('on', also the simulated room), nothing while it connects or when it is not available. */
+  const setForm = (mode: 'on' | 'connecting' | 'off'): void => {
+    const input = $('#chatInput', root) as HTMLInputElement | null, send = $('#chatForm button', root) as HTMLButtonElement | null;
+    if (input) { input.disabled = mode !== 'on'; input.placeholder = mode === 'on' ? 'Say something…' : mode === 'connecting' ? 'Connecting…' : 'Chat is not available right now'; }
+    if (send) send.disabled = mode !== 'on';
+  };
+  const setNote = (text: string): void => { const n = $('#onlineNote', root); if (n) n.textContent = text; };
+  /** The simulated room: bot chatter, a drifting online count, coin rain. Only on a site without a database (browser-only play), and it says so. */
   const startSimulated = (): void => {
-    if (simulated || isLive()) return;
+    if (simulated || isLive() || backendEnabled()) return;
     simulated = true; clearTimeout(fallbackT);
     box.innerHTML = '';
     for (let i = 0; i < 8; i++) add(randomBot(), LINES[Math.floor(Math.random() * LINES.length)]);
-    add('', `Welcome to Vaultrush! Everything here is <b>play money</b>.`, true);
+    add('', `Demo chat: the other players, the online count and the coin rain here are simulated. Everything is <b>play money</b>.`, true);
     botT = setTimeout(botTalk, 3000);
+    setForm('on'); setNote(' · simulated');
     const el = $('#onlineCount', root); if (el) el.textContent = String(online);
     onlineT = setInterval(() => { online = Math.max(250, online + Math.round((Math.random() - 0.5) * 14)); const e = $('#onlineCount', root); if (e) e.textContent = String(online); }, 4000);
     rainT = setTimeout(startRain, 40000);
@@ -142,7 +151,7 @@ export function initChat(root) {
     let left = 30, joined = false;
     rainEl.hidden = false;
     const draw = () => {
-      rainEl.innerHTML = `<div class="rain-info"><b>Coin rain</b><span>${coin()}${fmt(pot)} · ${left}s</span></div><button class="btn ${joined ? 'btn-ghost' : 'btn-primary'}" ${joined ? 'disabled' : ''}>${joined ? 'Joined' : 'Join'}</button>`;
+      rainEl.innerHTML = `<div class="rain-info"><b>Coin rain (demo)</b><span>${coin()}${fmt(pot)} · ${left}s</span></div><button class="btn ${joined ? 'btn-ghost' : 'btn-primary'}" ${joined ? 'disabled' : ''}>${joined ? 'Joined' : 'Join'}</button>`;
       rainEl.querySelector('button').onclick = () => { if (!requireLogin('Log in or create a free account to join the coin rain.')) return; joined = true; sfx.click(); draw(); };
     };
     draw();
@@ -192,13 +201,20 @@ export function initChat(root) {
   };
   const stopLiveRain = (): void => { clearInterval(rainTick); clearInterval(rainPoll); stopRains?.(); stopRains = null; rainEl.hidden = true; };
 
-  /** With a database the real chat is about to switch on (for a player, or read-only for a visitor): show a quiet "connecting" line, not the bots,
-   *  and fall back to the simulated room only if it does not come (a database without 0033 does not let visitors watch). */
+  /** The real chat did not come (the database is unreachable, or it does not let visitors watch): say so. No bots, no made-up online count, no
+   *  simulated coin rain next to a site that has real players. It is tried again on the next page load, sign-in or sign-out. */
+  const showUnavailable = (): void => {
+    if (isLive()) return;
+    box.innerHTML = '<div class="msg msg-sys chat-unavailable">The chat is not available right now. Reload the page to try again.</div>';
+    const el = $('#onlineCount', root); if (el) el.textContent = '–';
+    rainEl.hidden = true; setForm('off'); setNote('');
+  };
+  /** With a database the real chat is about to switch on (for a player, or read-only for a visitor): show a quiet "connecting" line, not the bots. */
   const waitForLive = (): void => {
-    if (simulated) return;
     box.innerHTML = '<div class="msg msg-sys chat-connecting">Connecting to the live chat…</div>';
     const el = $('#onlineCount', root); if (el) el.textContent = '…';
-    clearTimeout(fallbackT); fallbackT = setTimeout(startSimulated, 6000);
+    setForm('connecting'); setNote('');
+    clearTimeout(fallbackT); fallbackT = setTimeout(showUnavailable, 6000);
   };
 
   // Live games switched on (or off): swap the simulated chat for the real one.
@@ -209,7 +225,7 @@ export function initChat(root) {
     stopLiveRain();
     if (!isLive()) { if (backendEnabled()) waitForLive(); else startSimulated(); return; }
     clearTimeout(botT); clearInterval(onlineT); clearTimeout(rainT); clearTimeout(fallbackT); simulated = false; rainEl.hidden = true;
-    box.innerHTML = '';
+    box.innerHTML = ''; setForm('on'); setNote('');
     add('', isWatching()
       ? 'Live chat: these are real players. <a href="#" data-auth-open="login">Log in</a> to chat. Everything here is <b>play money</b>.'
       : 'Live chat: these are real players. Everything here is <b>play money</b>.', true);
@@ -218,7 +234,8 @@ export function initChat(root) {
     clearInterval(pinT); void drawPin(); pinT = setInterval(() => void drawPin(), 60_000);
     void drawLiveRain(); rainPoll = setInterval(() => void drawLiveRain(), 60_000);
     stopRains = await watchRains(() => void drawLiveRain()).catch(() => null);
-    stopOnline = onOnline(n => { const el = $('#onlineCount'); if (el) el.textContent = String(Math.max(1, n)); });
+    // A signed-in player is online themselves, so the count is at least one; a visitor is not counted and sees the number as it is.
+    stopOnline = onOnline(n => { const el = $('#onlineCount'); if (el) el.textContent = String(isWatching() ? n : Math.max(1, n)); });
   };
   on('live', () => { void goLive(); });
   if (isLive()) void goLive();
