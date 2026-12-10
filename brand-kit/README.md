@@ -11,6 +11,8 @@ Master files of the logo and icons. The files the site actually serves are in `p
 
 The twelve menu icons are drawn inline from `ICONS` in `src/ui.ts` (same shapes as `icons/` here), so they follow the text colour. The V mark on the loading screen is inline in `index.html`.
 
-Kept here for later use, not served: `logo-light.svg` (pale backgrounds), `logo-white.svg`, `logo-dark.png`, `app-mark.svg`, `sprite.svg`, `icons/`, `icon-16/32/48.png`, `preview.png` (overview sheet).
+Used by the admin site straight from this folder (its build takes them in): `logo-white.svg` (the wordmark on the sign-in card and in the side bar, next to the ADMIN tag) and `app-mark.svg` (the browser tab icon).
+
+Kept here for later use, not served: `logo-light.svg` (pale backgrounds), `logo-dark.png`, `sprite.svg`, `icons/`, `icon-16/32/48.png`, `preview.png` (overview sheet).
 
 Colours: lime `#CBFA3D` (the site's accent is `#c6ff3d`, close enough to read as the same), navy `#101625`, cream `#F6F4EA`.

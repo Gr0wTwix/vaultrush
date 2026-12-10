@@ -41,8 +41,9 @@ function pickBy<T extends Record<K, number>, K extends string>(entries: T[], key
   return entries[0] as T;
 }
 
-/** Made-up activity only while the site is not live: the admin site can also switch it off (0025). */
-const simulating = (): boolean => GS.simulated && !isLive();
+/** Made-up activity only while the site is not live: the admin site can also switch it off (0025). The Mines and Upgrade pages use the same rule
+ *  for the simulated players under the game. */
+export const simulating = (): boolean => GS.simulated && !isLive();
 
 function simDrop(): void {
   if (!simulating()) return;

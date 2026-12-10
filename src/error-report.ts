@@ -18,13 +18,19 @@ export function browserFamily(ua: string): string {
   return 'other';
 }
 
-/** "/assets/index-x.js:10:20" for our own scripts, null for anything else (another site, an extension, inline). */
+/** The folder the build writes our scripts to (assetsDir in vite.config.ts; tests/security-headers.test.ts keeps the two in step). */
+export const BUILD_DIR = 'immutable';
+/** "/assets/index-x.js:10:20" for our own scripts, null for anything else (another site, an extension, inline). The database's filter
+ *  (report_error, 0030) knows our scripts by the /assets/ prefix they had before the build folder got its own name, so a script is reported
+ *  under that prefix; its fingerprinted file name says which script it is. */
 export function ownSource(file: string | undefined, line?: number, col?: number): string | null {
   if (!file) return null;
   try {
     const u = new URL(file, location.href);
-    if (u.origin !== location.origin || !/^\/assets\/[A-Za-z0-9._-]+\.js$/.test(u.pathname)) return null;
-    return line ? `${u.pathname}:${line}:${col ?? 0}` : u.pathname;
+    const m = new RegExp(`^/(?:${BUILD_DIR}|assets)/([A-Za-z0-9._-]+\\.js)$`).exec(u.pathname);
+    if (u.origin !== location.origin || !m) return null;
+    const path = `/assets/${m[1]}`;
+    return line ? `${path}:${line}:${col ?? 0}` : path;
   } catch { return null; }
 }
 

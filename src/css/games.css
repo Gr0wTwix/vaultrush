@@ -548,6 +548,12 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 .lane-gray .lane-btn { background: linear-gradient(180deg, #55627f, #3a455f); }
 .lane-green .lane-btn { background: linear-gradient(180deg, #34d98b, #1fa868); color: #04301b; }
 .lane-bait .lane-btn { background: linear-gradient(135deg, #6a45e0, #1fa868 55%, #3a455f); }
+/* A lane button keeps its colour wherever it sits: on a phone it lives in the bet bar, outside its lane. */
+.lane-btn[data-bet="purple"] { background: linear-gradient(180deg, #8f6bff, #6a45e0); }
+.lane-btn[data-bet="gray"] { background: linear-gradient(180deg, #55627f, #3a455f); }
+.lane-btn[data-bet="green"] { background: linear-gradient(180deg, #34d98b, #1fa868); color: #04301b; }
+.lane-btn[data-bet="green"] b { background: rgba(5,60,30,.22); }
+.lane-btn[data-bet="bait"] { background: linear-gradient(135deg, #6a45e0, #1fa868 55%, #3a455f); }
 .lane-sum { padding: 8px 16px 10px; color: var(--text); font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--line); }
 .lane-sum span:first-child { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .lane-sum .icon { width: 15px; height: 15px; }
@@ -969,3 +975,8 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 .slot.filled.vr { box-shadow: 0 0 0 1px var(--accent), 0 0 18px -4px var(--accent); }
 .slot.filled.vr::after { content: '⚡'; position: absolute; top: 4px; right: 6px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .vr-lightning, .vr-sparks { display: none; } }
+/* the race page: the Daily / Weekly switch next to the title, and the week's dates */
+.race-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.race-tabs button { min-height: 44px; min-width: 84px; }
+.race-rules { margin: 0; }
+.race-week { font: 800 22px var(--display); }

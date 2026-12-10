@@ -21,7 +21,10 @@ describe('error reports', () => {
     expect(browserFamily('curl/8')).toBe('other');
   });
   it('keeps only our own script files, and the section without what follows "?"', () => {
-    expect(ownSource(`${location.origin}/assets/index-AbC.js`, 10, 4)).toBe('/assets/index-AbC.js:10:4');
+    expect(ownSource(`${location.origin}/immutable/index-AbC.js`, 10, 4)).toBe('/assets/index-AbC.js:10:4');    // the build folder, reported under the name the database knows
+    expect(ownSource(`${location.origin}/assets/index-AbC.js`, 10, 4)).toBe('/assets/index-AbC.js:10:4');       // a page built before the folder moved
+    expect(ownSource(`${location.origin}/immutable/deep/index-AbC.js`, 1, 1)).toBeNull();
+    expect(ownSource(`${location.origin}/catalogue/index-AbC.js`, 1, 1)).toBeNull();
     expect(ownSource('https://elsewhere.example/assets/index-AbC.js', 1, 1)).toBeNull();
     expect(ownSource('chrome-extension://abc/content.js', 1, 1)).toBeNull();
     expect(routeNow()).toBe('/crash');
@@ -37,7 +40,7 @@ describe('error reports', () => {
   });
   it('listens to page errors and unhandled promise failures, but not to other sites\' scripts', async () => {
     initErrorReports();
-    window.dispatchEvent(new ErrorEvent('error', { message: 'Boom in our code', filename: `${location.origin}/assets/index-AbC.js`, lineno: 3, colno: 9 }));
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Boom in our code', filename: `${location.origin}/immutable/index-AbC.js`, lineno: 3, colno: 9 }));
     window.dispatchEvent(new ErrorEvent('error', { message: 'Boom elsewhere', filename: 'https://ads.example/x.js', lineno: 1, colno: 1 }));
     const ev = new Event('unhandledrejection') as Event & { reason: unknown };
     ev.reason = new Error('Promise went wrong');

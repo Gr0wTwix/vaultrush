@@ -8,11 +8,12 @@ Signed-in cloud players can play **case battles** and **coinflip** against each 
 |---|---|---|
 | Case battles | Yes | Lobbies in `live_battles`; seats, bots and the start are handled by SQL functions; every browser derives the result from the revealed seed |
 | Coinflip | Yes | `live_coinflips`; the database draws the result when someone joins, or when the creator calls a house bot |
-| Chat | Yes | The existing `chat_messages` table plus Supabase Realtime; the online counter uses Realtime presence |
+| Chat | Yes | The existing `chat_messages` table, read by everyone through `public_chat()` (names and text, no account ids) and refreshed by a change signal; the online counter uses Realtime presence |
 | Bet and drop feed | Yes | Realtime broadcast between browsers (no table) |
 | **Crash** and **Double** | Yes (needs `0005_rounds.sql`) | One round per game run by the database clock; every player sees the same round, everyone's bets on the right, the same result |
 | Other games (plinko, mines, cases, upgrade) | Solo, as before | They have no second player |
 | Daily race leaderboard | Yes (needs `0012_rewards.sql`) | The race board and yesterday's prize come from the database |
+| Weekly race board | Yes (needs `0040_weekly_race.sql`) | `weekly_race()`: Monday 00:00 UTC to the next Monday, the stake of every finished game, names only ("Anonymous" in Anonymous mode), the caller's own place; visitors may read it. No prizes. Without the function the page says the weekly race is not available |
 | Coin rain | Yes, since `0024` | Started by staff on the admin site's Events page, joined from the chat, split and paid by the database. The simulated rain is shown only when live games are off |
 
 Simulated opponents, lobbies, chat lines and coin rain are shown only when live games are **off** (signed out, no cloud backend, or `0002_live.sql` not applied yet).
@@ -37,13 +38,13 @@ The database keeps **one current round per game**. Nothing runs in the backgroun
 | Secret | the crash point stays hidden until the crash instant (the seed is revealed when the round is finished) | the tile is revealed when betting closes, since nobody can bet any more |
 | Bets | one per player; optional auto cash-out | several lanes per player, but not purple with gray; repeating a lane adds to it |
 | Cash-out | requested by the player, timed by the **server clock** (the multiplier is the server's, not the browser's); partial shares like before (7 at most) | n/a |
-| Auto cash-out | applied by the server at the crash if the target is below the crash point | n/a |
+| Auto cash-out | it binds: once the multiplier has reached it, the whole bet leaves at exactly that multiplier, whether the page asks at that moment (it does) or the server settles it at the crash; a cash-out by hand is only possible below it (`0038`) | n/a |
 
 Fairness: the seed hash is public from the round's creation; `float = HMAC-SHA256(seed, "<round id>:0:0") / 2^32`; crash point `min(10000, max(1, floor(97 / (1 - f)) / 100))`; double tile `floor(f x 15)`. `tests/rounds-db.test.ts` recomputes both from the revealed seed.
 
 **Money.** As with battles and coinflip, stakes and payouts are handled by the browser. The server records the bets and computes what each is worth (`round_bets.locked`). A browser pays itself the difference between what the server says and what it has already been paid (`state.liveCredit`, per bet id), so repeated or stale updates never pay twice and a reload catches up (`reconcileAll`). Leaving the Crash page takes back a bet that has not started or cashes out a running one; leaving Double with bets in the round follows the round in the background (`settleLater`) so it is paid when it ends.
 
-**Only real activity while live.** With live play on, the drops strip and the bet feed show only what real players do: no made-up entries are created, and any made before live play switched on are removed (`dropSimulated()` in `src/feed.ts`); until someone plays they say "No drops yet" and "No bets yet". The Triple Green pot is a browser-only feature and is hidden with shared rounds. Without the database (or without `0005`), Crash and Double fall back to solo rounds with simulated players, and made-up activity fills the feed if the admin switch allows it.
+**Only real activity while live.** The panels under Mines and Upgrade follow the same rule (`simulating()` in `src/feed.ts`): while live they hold the player's own boards and upgrades only ("Your games", "Your upgrades", no "Upgrade king"), and in the demo their made-up players are labelled as simulated. A battle's header counts the players seated (nobody counts viewers), and its countdown shows the start of the seed hash. With live play on, the drops strip and the bet feed show only what real players do: no made-up entries are created, and any made before live play switched on are removed (`dropSimulated()` in `src/feed.ts`); until someone plays they say "No drops yet" and "No bets yet". The Triple Green pot is a browser-only feature and is hidden with shared rounds. Without the database (or without `0005`), Crash and Double fall back to solo rounds with simulated players, and made-up activity fills the feed if the admin switch allows it.
 
 > **Note:** with migrations 0008 to 0012 the server holds the stakes and pays the winners for every game, so the browser-side payout bookkeeping described in this section no longer applies once the server wallet is on. See [server-wallet.md](server-wallet.md). The text below describes the earlier play-money design that the page still falls back to without the wallet migrations.
 
@@ -84,7 +85,7 @@ Tested in `tests/live-db.test.ts` (runs the real SQL in PGlite):
 | `src/views/crash.ts`, `src/views/double.ts` | `LIVE` branch: the round, the bets and the result come from the server; the solo version remains as the fallback |
 | `src/views/coinflip.ts` | `LIVE` branch: lobby from the server, `upsert()` applies each server row, stake and payout handling |
 | `src/views/battles.ts` | `renderLiveBattle()` loads a battle by id, `drawBattle()` is the shared view, `toBattle()`/`resolveLive()` derive the result, `b.onRow()` follows the server |
-| `src/chat.ts` | Swaps the simulated chat for the real one when `live` turns on |
+| `src/chat.ts` | The real chat when `live` is on; "connecting", then "not available", on a site with a database where it is not; the simulated room (marked as simulated) only in the browser-only demo |
 | `src/feed.ts` | Sends my bets and drops, shows other players' (validated) |
 | `src/auth.ts` | Calls `initLive(userId)` after sign-in and `stopLive()` after sign-out |
 
@@ -97,3 +98,4 @@ Tested in `tests/live-db.test.ts` (runs the real SQL in PGlite):
 - A waiting game is cancelled and refunded when its creator leaves the page. If the tab is closed instead, the next sign-in cancels and refunds it (or pays it, if someone joined meanwhile).
 - The browser that stakes can disappear before the server confirms; in that rare case the stake can be lost or, for a refund, delayed to the next sign-in.
 - Realtime events for other players' bets are trusted for display only (validated, never counted as the viewer's money).
+- **Other players' rows carry no account ids (`0039`).** A signed-in player reads only their own rows from `chat_messages` and `round_bets`. Everybody else's messages and bets come from `public_chat()`, `public_round_bets()` and `public_current_bets()`, the same id-free functions a visitor uses, asked again when a change signal arrives. So a bet placed as "Anonymous" cannot be matched to an account, and a removed message shows nothing of what it was. The player's own bet still arrives in full and at once through Realtime, which the Crash and Double pages use to follow it. `tests/private-rows-db.test.ts` and `tests/live-watch.test.ts` cover both sides.

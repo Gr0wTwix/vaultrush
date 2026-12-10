@@ -8,7 +8,8 @@ export default defineConfig({
   root: 'admin',
   envDir: '..',
   base: './',
-  build: { outDir: '../dist-admin', emptyOutDir: true, target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 600 },
+  // assetsDir: fingerprinted build files in their own folder, cached for a year by vercel.admin.json (the same name as the game site's).
+  build: { outDir: '../dist-admin', emptyOutDir: true, target: 'es2022', assetsDir: 'immutable', sourcemap: false, chunkSizeWarningLimit: 600 },
   server: { port: 5174, strictPort: true, fs: { allow: ['..'] } },
   preview: { port: 4174 },
 });

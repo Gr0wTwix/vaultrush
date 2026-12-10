@@ -5,6 +5,7 @@ import { riskBadge, $, $$, esc, fmt, money, icon, avatar, caseArt, itemArt, gues
 import { eyeBtn } from '../preview.js';
 import { applyUi } from '../account.js';
 import { isLive } from '../live.js';
+import { backendEnabled } from '../backend.js';
 
 // [href, icon, name, tagline, hook, css class]
 const GAMES = [
@@ -37,7 +38,9 @@ const faq = (live: boolean): string[][] => [...FAQ,
     : 'Before you play, the site shows the hash of a secret server seed. When you rotate seeds the secret is revealed, and the Fairness page recomputes every bet made with it. Without the database the seeds live in your browser, so it shows the method rather than a trusted third party.'],
   ['Are the other players and the chat real?', live
     ? 'Yes. The chat, the Crash and Double rounds, battles, coinflips, drops and bets come from real players, all with play money. Bots that fill empty battle seats are marked BOT.'
-    : 'Not right now: the site cannot reach its database, so the live drops, bets, open battles, coin rain and chat are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
+    : backendEnabled()
+      ? 'Not right now: the site cannot reach its database, so the live drops, bets and open battles are simulated demo activity, and the chat is off until it is back. Your own bets, balance and history are real inside the demo and saved in this browser.'
+      : 'No: this is the demo without a database, so the live drops, bets, open battles, coin rain and chat are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
 ];
 
 export function betRow(b) {
@@ -55,7 +58,7 @@ export function render(el) {
       cta: isAuthed()
         ? '<a class="btn btn-primary btn-lg" href="/cases">Open a case</a><a class="btn btn-ghost btn-lg" href="/battles/create" data-needs-auth="battle">Start a battle</a>'
         : '<button type="button" class="btn btn-primary btn-lg" data-auth-open="register">Create a free account</button><a class="btn btn-ghost btn-lg" href="/cases">Browse cases</a>',
-      art: `<div class="hm-cases">${featured.map((c, i) => `<a href="/case/${c.id}" class="float-case f${i}">${caseArt(c)}</a>`).join('')}</div>` },
+      art: `<div class="hm-cases">${featured.map((c, i) => `<a href="/case/${c.id}" class="float-case f${i}">${caseArt(c, '', true)}</a>`).join('')}</div>` },
     { cls: 's-legend', eyebrow: `${icon('star')} Chase the legends`, title: `${CASES.length} cases.<br><span class="grad gold">${CATALOGUE_TOTAL.toLocaleString('en-US')} skins.</span>`, text: 'From starter crates to knife-tier vaults. Peek inside any case with the eye button before you open it.',
       cta: '<a class="btn btn-primary btn-lg" href="/cases">Browse cases</a>',
       art: `<div class="hm-items">${legends.map((it, i) => `<div class="hm-item i${i}" style="--rc:${RARITY[it.rarity].color}"><div class="hm-glow"></div>${itemArt(it)}<b>${fmt(it.value)}</b></div>`).join('')}</div>` },
@@ -86,7 +89,7 @@ export function render(el) {
     <section class="hm-games">
       ${GAMES.map(([href, ic, name, sub, hook, cls]) => `<a class="hm-game ${cls}" href="${href}" title="${sub}">
         <span class="hm-hook">${hook}</span>
-        <div class="hm-gicon"><img src="/assets/home/${ART[ic] || ic}.webp" alt="" loading="lazy" decoding="async"></div>
+        <div class="hm-gicon"><img src="/assets/home/${ART[ic] || ic}.webp" alt="" width="480" height="340" loading="lazy" decoding="async"></div>
         <div class="hm-gtext"><b>${name}</b></div></a>`).join('')}
     </section>
 
@@ -126,10 +129,10 @@ export function render(el) {
       <div class="panel hm-faq"><div class="panel-head"><h2>Questions</h2><span class="muted small">About this demo</span></div>
         ${faq(live).map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       <div class="hm-community">
-        <img src="/assets/home/community.webp" alt="" loading="lazy" decoding="async">
+        <img src="/assets/home/community.webp" alt="" width="560" height="400" loading="lazy" decoding="async">
         <span class="eyebrow">${icon('chat')} Live chat</span>
         <h2>Join the conversation.</h2>
-        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : ' Right now the chat and the other players are simulated demo activity.'}</p>
+        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : backendEnabled() ? ' Right now the chat is not available.' : ' Right now the chat and the other players are simulated demo activity.'}</p>
         <button class="btn btn-primary btn-lg" id="openChat">Open chat</button>
       </div>
     </section>`;

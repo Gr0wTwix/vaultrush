@@ -231,11 +231,12 @@ function renderTicker() {
 
 let cleanup = null;
 let routeSeq = 0;
+let shownPath = '';                                                     // the address of the page that is drawn
 /** The browser tab title of each page (search results and shared links show it too). */
 const SITE_TITLE = 'Vaultrush — Play-money skin games';
 const PAGE_TITLES: Record<string, string> = {
   cases: 'Cases', battles: 'Case battles', battle: 'Case battle', upgrade: 'Upgrade', crash: 'Crash', double: 'Double', plinko: 'Plinko', mines: 'Mines',
-  coinflip: 'Coinflip', rewards: 'Rewards', leaderboard: 'Daily race', fair: 'Provably fair', rng: 'RNG lab', responsible: 'Responsible play',
+  coinflip: 'Coinflip', rewards: 'Rewards', leaderboard: 'Race', fair: 'Provably fair', rng: 'RNG lab', responsible: 'Responsible play',
   inventory: 'Inventory', terms: 'Terms of Service', privacy: 'Privacy Policy', cookies: 'Cookie policy', refunds: 'Refund policy', aml: 'AML policy',
   rules: 'House rules', ethics: 'Ethics', disclaimer: 'Disclaimer', about: 'About us', contact: 'Contact us',
 };
@@ -247,14 +248,19 @@ function titleFor(path: string): string {
   return PAGE_TITLES[first] ? `${PAGE_TITLES[first]} · Vaultrush` : SITE_TITLE;
 }
 
-async function route() {
+/** Draws the page for the current address. `redraw` is the same page drawn again in place (a sign-in, live play switching on, settings that
+ *  arrived late): the reader stays where they were. A navigation starts the new page at its top, and goes there before the page is drawn, so
+ *  nothing below the old page (the footer) passes through the screen while the new one loads. */
+async function route(redraw = false) {
   const seq = ++routeSeq;                                              // a newer navigation wins: a page that loads late is not drawn over it
   const hash = currentPath();                                           // the page path, e.g. /case/starter (no longer #/case/starter)
   window.dispatchEvent(new Event('vr-route'));
   if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
   const view = $('#view');
+  const keepY = redraw && hash === shownPath ? window.scrollY : 0;
   view.innerHTML = '';
   view.className = 'view';
+  if (!keepY) window.scrollTo(0, 0);
   for (const [re, fn, nav] of ROUTES) {
     const m = hash.match(re);
     if (m) {
@@ -274,7 +280,8 @@ async function route() {
       try { sessionStorage.removeItem(RELOADED); } catch { /* storage blocked: nothing to clear */ }
       document.title = titleFor(hash);
       cleanup = render(view, ...m.slice(1)) || null;
-      window.scrollTo(0, 0);
+      shownPath = hash;
+      window.scrollTo(0, keepY);
       document.body.classList.remove('chat-open');
       return;
     }
@@ -305,7 +312,6 @@ async function boot() {
   const legacy = legacyHashPath();                                      // an old #/crash link: show /crash, and keep only that in the history
   if (legacy) history.replaceState(null, '', legacy);
   await initFair();
-  renderFooter();
   renderSidebar();
   renderTopbar();
   applyUi();
@@ -316,22 +322,23 @@ async function boot() {
   let drawn = false;
   const cat = syncCatalogue(), rw = syncRewards(), gs = syncGameSettings(), lg = syncLegal(), fl = syncFlags();
   await Promise.race([Promise.all([initSite(), cat, rw, gs, lg, fl]), new Promise(r => setTimeout(r, 1500))]);
-  void lg.then(changed => { if (changed && drawn) route(); });
-  void fl.then(changed => { if (changed && drawn) route(); });
-  void gs.then(changed => { if (changed && drawn) route(); });
-  void cat.then(changed => { if (changed && drawn) route(); });
-  void rw.then(changed => { if (changed && drawn) route(); });                // the free-coins button rereads the amount every second by itself
-  on('auth', () => { route(); void syncFlags().then(changed => { if (changed) route(); }); });
+  void lg.then(changed => { if (changed && drawn) route(true); });
+  void fl.then(changed => { if (changed && drawn) route(true); });
+  void gs.then(changed => { if (changed && drawn) route(true); });
+  void cat.then(changed => { if (changed && drawn) route(true); });
+  void rw.then(changed => { if (changed && drawn) route(true); });                // the free-coins button rereads the amount every second by itself
+  on('auth', () => { route(true); void syncFlags().then(changed => { if (changed) route(true); }); });
   on('live', () => { void syncPrivacy(); });                              // the account's anonymous and hide-card settings (0035)   // flags can differ per player
-  on('live', () => route());
-  on('wallet', () => route());               // the server wallet switched on or off: pages that show coins and items redraw                 // lobbies change from simulated to real the moment the server confirms live games
+  on('live', () => route(true));
+  on('wallet', () => route(true));               // the server wallet switched on or off: pages that show coins and items redraw                 // lobbies change from simulated to real the moment the server confirms live games
   initChatDock();
   startFeed();
   renderTicker();
   initChat($('#chat'));
   wireLinks();
   initPlayerCards();
-  route(); drawn = true;
+  // The footer is drawn once the first page is: drawn earlier, it would sit at the top of an empty page and jump down when the page arrives.
+  void route().finally(renderFooter); drawn = true;
   void hideSplash();                                                      // the loading screen from index.html
   wireTipsLink();
   setTimeout(maybeShowTips, 1500);                                        // first visit: a short tour, unless another window is open
@@ -342,5 +349,6 @@ async function boot() {
 boot().catch(err => {
   console.error(err);
   void hideSplash();
-  document.getElementById('view').innerHTML = `<div class="panel empty"><h2>Couldn't start</h2><p>${esc(err.message)}</p><p class="muted">Open the site through <code>node server.js</code> (http://localhost:5173), not as a file.</p></div>`;
+  document.getElementById('view').innerHTML = `<div class="panel empty"><h2>Couldn't start</h2><p>${esc(err.message)}</p><p class="muted">Reload the page to try again. If it keeps happening, the site may be updating: come back in a few minutes.</p><button class="btn btn-primary" id="bootReload">Reload</button></div>`;
+  document.getElementById('bootReload')?.addEventListener('click', () => location.reload());
 });

@@ -38,6 +38,6 @@ describe('feature flags', () => {
   it('are loaded at start-up and again after sign-in or sign-out', () => {
     const app = readFileSync(resolve(__dirname, '..', 'src', 'app.ts'), 'utf8');
     expect(app).toMatch(/fl = syncFlags\(\)/);
-    expect(app).toMatch(/on\('auth', \(\) => \{ route\(\); void syncFlags\(\)/);
+    expect(app).toMatch(/on\('auth', \(\) => \{ route\(true\); void syncFlags\(\)/);     // route(true): the same page drawn again in place
   });
 });

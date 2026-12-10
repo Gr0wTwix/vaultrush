@@ -7,6 +7,7 @@ import { sfx } from '../sfx.js';
 import { roundsOn, liveMe } from '../live.js';
 import { advanceRound, serverNow, confirmedNow, liveElapsed, crashBet, crashCancel, crashCashout, roundBets, recentResults, watchRounds, watchRoundBets, payBet, recordFinished, settleLater, normBet, type Round, type RoundBet } from '../rounds.js';
 import { GS } from '../game-settings.js';
+import { dockBetBar } from '../betbar.js';
 
 const GROWTH = CRASH_GROWTH;            // multiplier = e^(GROWTH * ms)
 const AFTER_MS = 3500;                                         // the betting window is GS.crashBetMs (admin setting, 0025)
@@ -20,6 +21,7 @@ export function render(el) {
   let myBet = null, queued = null, part = 1;
   const LIVE = roundsOn();                // one shared round run by the server, with everyone's bets, instead of a solo round with simulated players
   let round: Round | null = null, rbets: RoundBet[] = [], stops: (() => void)[] = [], busy = false, tick = 0;
+  let autoAsked = 0;                      // the shared round whose automatic cash-out was already asked for
 
   el.innerHTML = `
     <div class="page-head"><h1>${icon('crash')} Crash</h1></div>
@@ -45,6 +47,7 @@ export function render(el) {
   const multEl = $('#mult', el), act = $('#actBtn', el), hint = $('#hint', el);
   const amt = $('#amt', el), auto = $('#auto', el);
   wireAmount(el, amt, () => state.balance);
+  const undock = dockBetBar(el, [amt.closest('.field'), act]);       // on a phone: the stake and the bet / cash-out button stay in reach
   el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { auto.value = b.dataset.q; });
   $$('#part button', el).forEach(b => b.onclick = () => { part = +b.dataset.p; $$('#part button', el).forEach(x => x.classList.toggle('active', x === b)); updateButton(); });
 
@@ -74,10 +77,16 @@ export function render(el) {
   };
 
   const live = () => myBet && !myBet.done;
+  /** The cash-out button's text at multiplier m. Past the bet's automatic cash-out the whole bet leaves at that multiplier, so that is what it shows. */
+  const cashLabel = (m: number): string => {
+    const atAuto = !!myBet.auto && m >= myBet.auto;
+    const share = atAuto ? 1 : part;
+    return `Cash out ${share < 1 ? `${share * 100}% ` : ''}${money(round2(myBet.riding * share * (atAuto ? myBet.auto : m)))}`;
+  };
   const updateButton = () => {
     if (phase === 'running' && live()) {
       act.className = 'btn btn-cash btn-lg block';
-      act.innerHTML = `Cash out ${part < 1 ? `${part * 100}% ` : ''}${money(round2(myBet.riding * part * multAt(elapsed())))}`;
+      act.innerHTML = cashLabel(multAt(elapsed()));
       act.disabled = false;
     } else if (phase === 'waiting' && myBet) {
       act.className = 'btn btn-ghost btn-lg block'; act.textContent = 'Cancel bet'; act.disabled = false;
@@ -194,7 +203,7 @@ export function render(el) {
       hint.textContent = myBet ? 'Bet placed. Good luck!' : 'Place your bet before the round starts';
     } else if (phase === 'running') {
       multEl.className = 'crash-mult running';
-      multEl.innerHTML = `${fmt(m)}×${live() ? `<span class="potential">${money(round2(myBet.riding * m + myBet.locked))}</span>` : ''}`;
+      multEl.innerHTML = `${fmt(m)}×${live() ? `<span class="potential">${money(round2(myBet.riding * (myBet.auto ? Math.min(m, myBet.auto) : m) + myBet.locked))}</span>` : ''}`;
       hint.textContent = live() ? 'Cash out before it crashes! Pick a share to cash out part of it.' : 'Round in progress';
     } else {
       multEl.className = 'crash-mult crashed'; multEl.innerHTML = `<span class="small">Crashed at</span>${fmt(cp)}×`;
@@ -206,14 +215,21 @@ export function render(el) {
     if (!alive) return;
     if (phase === 'running') {
       const m = multAt(elapsed());
-      if (LIVE) { if (live()) act.innerHTML = `Cash out ${part < 1 ? `${part * 100}% ` : ''}${money(round2(myBet.riding * part * m))}`; }   // the crash point is unknown until the server ends the round
+      if (LIVE) {                                                     // the crash point is unknown until the server ends the round
+        if (live()) {
+          // A bet with an automatic cash-out leaves there, in full: the server pays no more than that (0038). Ask for it once the shown
+          // multiplier gets there, instead of waiting for the end of the round; the server settles it then anyway if this request is late.
+          if (myBet.auto && m >= myBet.auto && round && autoAsked !== round.id && !busy) { autoAsked = round.id; void cashOutLive(1, true); }
+          act.innerHTML = cashLabel(m);
+        }
+      }
       else if (m >= cp) crashNow();
       else {
         let changed = false;
         players.forEach(p => { if (!p.cashed && m >= p.target) { p.cashed = p.target; changed = true; } });
         if (live() && myBet.auto && m >= myBet.auto) cashOut(myBet.auto, 1);
         if (changed) drawPlayers();
-        if (live()) act.innerHTML = `Cash out ${part < 1 ? `${part * 100}% ` : ''}${money(round2(myBet.riding * part * m))}`;
+        if (live()) act.innerHTML = cashLabel(m);
       }
     }
     draw();
@@ -275,8 +291,9 @@ export function render(el) {
     try { upsertBet(normBet(await crashBet(round.id, amount, autoV))); applyBets(); sfx.click(); }
     catch (e) { credit(amount); toast(e instanceof Error ? e.message : 'Could not place the bet', 'error'); }
   }
-  /** Cash out a share at the multiplier of the SERVER's clock; the server answers with what it paid. */
-  async function cashOutLive(frac: number): Promise<void> {
+  /** Cash out a share at the multiplier of the SERVER's clock; the server answers with what it paid. `quiet` is the page's own request for an
+   *  automatic cash-out: if it is late, the server has settled or will settle the bet itself, so there is nothing to tell the player. */
+  async function cashOutLive(frac: number, quiet = false): Promise<void> {
     if (!live() || busy || !round) return;
     busy = true;
     try {
@@ -286,7 +303,7 @@ export function render(el) {
       sfx.win();
       toast(`Cashed out ${res.take < before || res.bet.cashouts.length > 1 ? `${fmt(res.take)} ` : ''}at ${fmt(res.mult)}×: +${fmt(res.got)}`, 'win');
       if (res.done) { const row = myRow(); if (row) recordFinished(row, 'Crash'); }
-    } catch (e) { toast(e instanceof Error ? e.message : 'Could not cash out', 'error'); void refresh(); }
+    } catch (e) { if (!quiet) toast(e instanceof Error ? e.message : 'Could not cash out', 'error'); void refresh(); }
     finally { busy = false; }
   }
   const liveAction = (): void => {
@@ -318,6 +335,7 @@ export function render(el) {
   loop();
 
   return () => {
+    undock();
     alive = false; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(tick); ro.disconnect();
     if (LIVE) {
       stops.forEach(stop => stop());

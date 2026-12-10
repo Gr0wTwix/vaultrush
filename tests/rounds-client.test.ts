@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 const srv = vi.hoisted(() => {
   const s = {
-    round: null as any, bets: [] as any[], nextId: 1, mult: 1.5, failBet: false,
+    round: null as any, bets: [] as any[], nextId: 1, mult: 1.5, failBet: false, confirmed: 0,
     roundWatchers: new Set<(ev: string, r: any) => void>(), betWatchers: new Set<(ev: string, r: any) => void>(),
     calls: { cashout: [] as any[], cancel: [] as any[], settleLater: [] as any[], bet: [] as any[] },
   };
@@ -25,6 +25,7 @@ vi.mock('../src/rounds.js', async importOriginal => {
   return {
     ...real,
     serverNow: () => Date.now(),
+    confirmedNow: () => s.confirmed,                                  // 0, as before any server answer, keeps the shown multiplier at 1.00
     advanceRound: async () => ({ ...s.round }),
     roundBets: async (id: number) => s.bets.filter(b => b.round_id === id).map(b => ({ ...b })),
     recentResults: async () => [],
@@ -88,7 +89,7 @@ beforeAll(async () => { await initFair(); });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   document.body.innerHTML = '<div id="toasts"></div>';
-  Object.assign(s, { round: null, bets: [], nextId: 1, mult: 1.5, failBet: false });
+  Object.assign(s, { round: null, bets: [], nextId: 1, mult: 1.5, failBet: false, confirmed: 0 });
   s.roundWatchers.clear(); s.betWatchers.clear(); Object.assign(s.calls, { cashout: [], cancel: [], settleLater: [], bet: [] });
   resetAccount(); confirmAge(state.rg); state.name = 'Mirage'; state.liveSettled = []; state.liveCredit = {};
 });
@@ -169,6 +170,32 @@ describe('crash: everyone in the same round', () => {
     expect(state.balance).toBeCloseTo(105, 2);
     expect(el.querySelector('#hist')!.textContent).toContain('3.2');
     expect(state.liveCredit[String(mine.id)]).toBe(15);
+  });
+
+  it('asks the server for the automatic cash-out once the shown multiplier reaches it, one time only', async () => {
+    s.round = mkRound('crash', 'running', { startedAgo: 1000 });
+    const mine = { id: s.nextId++, round_id: s.round.id, user_id: 'me-uid', display_name: 'Mirage', lane: '', amount: 10, auto_cashout: 1.5, riding: 10, locked: 0, cashouts: [], done: false };
+    s.bets.push(mine); state.balance = 90; s.mult = 1.5;
+    s.confirmed = Date.now();                                                           // the server confirmed the round up to now: about 1.07x is shown
+    await mount(renderCrash); await tick(200);
+    expect(s.calls.cashout).toEqual([]);                                                 // below the automatic cash-out nothing is sent
+    await tick(6000); s.confirmed = Date.now(); await tick(200);                         // about 2.2x now, past the automatic 1.5x
+    expect(s.calls.cashout).toEqual([[s.round.id, 1]]);
+    expect(state.balance).toBeCloseTo(105, 2);
+    await tick(600);
+    expect(s.calls.cashout).toHaveLength(1);
+  });
+
+  it('says nothing when that automatic request comes too late: the server settles the bet at the end of the round anyway', async () => {
+    s.round = mkRound('crash', 'running', { startedAgo: 8000 });
+    const mine = { id: s.nextId++, round_id: s.round.id, user_id: 'me-uid', display_name: 'Mirage', lane: '', amount: 10, auto_cashout: 1.5, riding: 10, locked: 0, cashouts: [], done: true };
+    s.bets.push({ ...mine }); state.balance = 90;
+    s.confirmed = Date.now();
+    await mount(renderCrash);
+    s.bets[0].done = false; emitBet('UPDATE', s.bets[0]); s.bets[0].done = true;         // the page still sees a riding bet, the server already closed it
+    await tick(300);
+    expect(s.calls.cashout).toHaveLength(1);
+    expect(document.querySelector('#toasts')!.textContent).not.toMatch(/Too late/);
   });
 
   it('a lost bet pays nothing', async () => {

@@ -44,15 +44,26 @@ export async function advanceRound(game: 'crash' | 'double'): Promise<Round> {
 
 // ---- bets --------------------------------------------------------------------------------------------------------------------
 const anon = (): boolean => !!state.ui.anonymous;
-export const crashBet = (round: number, amount: number, auto: number | null) => call<RoundBet & { balance?: number }>('crash_place_bet', { p_round: round, p_amount: amount, p_auto: auto, p_anon: anon() }).then(tellBalance);
+/** The ids of this player's own bets. Other players' bets are read without account ids (0039), and that list holds an id-free copy of the
+ *  player's own bets too: those copies are skipped, so they never replace the full row (id, automatic cash-out) the page follows its bet with. */
+const mine = new Set<number>();
+const own = <T extends RoundBet>(b: T): T => { if (b?.user_id && b.user_id === liveMe()) mine.add(Number(b.id)); return b; };
+export const crashBet = (round: number, amount: number, auto: number | null) => call<RoundBet & { balance?: number }>('crash_place_bet', { p_round: round, p_amount: amount, p_auto: auto, p_anon: anon() }).then(tellBalance).then(own);
 export const crashCancel = (round: number) => call<number>('crash_cancel_bet', { p_round: round }).then(a => { emit('wallet:refresh'); return a; });
 export const crashCashout = (round: number, frac: number) => call<CashoutResult & { balance?: number }>('crash_cashout', { p_round: round, p_frac: frac }).then(tellBalance);
-export const doubleBet = (round: number, lane: string, amount: number) => call<RoundBet & { balance?: number }>('double_place_bet', { p_round: round, p_lane: lane, p_amount: amount, p_anon: anon() }).then(tellBalance);
+export const doubleBet = (round: number, lane: string, amount: number) => call<RoundBet & { balance?: number }>('double_place_bet', { p_round: round, p_lane: lane, p_amount: amount, p_anon: anon() }).then(tellBalance).then(own);
 
+/** A round's bets. Everyone reads them without account ids (user_id is null, 0033). A player adds their own bets in full from the table, which
+ *  shows a player only their own rows (0039; a database before it answers with every row, as it always did). */
 export async function roundBets(roundId: number): Promise<RoundBet[]> {
-  if (!liveMe()) return ((await call<RoundBet[]>('public_round_bets', { p_round: roundId })) ?? []).map(norm);     // a visitor: no account ids (user_id is null)
-  const { data } = await (await getClient()).from('round_bets').select('*').eq('round_id', roundId).order('id');
-  return ((data as RoundBet[] | null) ?? []).map(norm);
+  const listed = (): Promise<RoundBet[]> => call<RoundBet[]>('public_round_bets', { p_round: roundId }).then(r => (r ?? []).map(norm));
+  if (!liveMe()) return listed();
+  const [pub, tab] = await Promise.all([
+    listed().catch(() => [] as RoundBet[]),                           // a database before 0033: the table alone
+    getClient().then(c => c.from('round_bets').select('*').eq('round_id', roundId).order('id')).then(r => ((r.data as RoundBet[] | null) ?? []).map(norm).map(own)),
+  ]);
+  const full = new Map(tab.map(b => [b.id, b] as const));
+  return [...pub.filter(b => !full.has(b.id)), ...tab].sort((a, b) => a.id - b.id);
 }
 /** The latest finished rounds' results (newest first), for the history strip. */
 /** The last finished rounds, newest first, with their round ids (so a page can tell which ones it has already shown). */
@@ -72,17 +83,22 @@ export const normBet = norm;
 
 type Change<T> = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: T) => void;
 export const watchRounds = (cb: Change<Round>): Promise<() => void> => watchTable<Round>('game_rounds', cb);
-/** A visitor asks for the bets of each game's latest round this often, instead of a realtime feed. */
+/** Without change signals, the bets of each game's latest round are asked for this often. */
 export const BET_POLL_MS = 1500;
-export const watchRoundBets = (cb: Change<RoundBet>): Promise<() => void> => {
-  if (liveMe()) return watchTable<RoundBet>('round_bets', (ev, row) => cb(ev, norm(row)));
+/** Changes to the round bets. Everyone follows them through the id-free list, asked again on a change signal (0034) or by the clock. A player
+ *  also gets their own rows at once and in full through Realtime: row-level security lets through exactly those (0039). */
+export const watchRoundBets = async (cb: Change<RoundBet>): Promise<() => void> => {
+  const me = liveMe();
+  const stopOwn = me ? await watchTable<RoundBet>('round_bets', (ev, row) => cb(ev, ev === 'DELETE' ? norm(row) : own(norm(row)))).catch(() => null) : null;
   let current = new Set<number>();
-  return Promise.resolve(pollChanges(async () => {
+  const stopPoll = pollChanges(async () => {
     const r = await call<{ rounds: number[]; bets: RoundBet[] }>('public_current_bets');
     current = new Set((r?.rounds ?? []).map(Number));
     return (r?.bets ?? []).map(norm);
-  }, b => b.id, b => `${b.amount}|${b.riding}|${b.locked}|${b.done}|${b.cashouts.join(',')}`, cb, BET_POLL_MS,
-  b => current.has(b.round_id), 'bets'));                              // a bet missing from a round that is still current was cancelled; older rounds simply moved on
+  }, b => b.id, b => `${b.amount}|${b.riding}|${b.locked}|${b.done}|${b.cashouts.join(',')}`,
+  (ev, b) => { if (me && mine.has(b.id)) return; cb(ev, b); }, BET_POLL_MS,
+  b => current.has(b.round_id), 'bets');                               // a bet missing from a round that is still current was cancelled; older rounds simply moved on
+  return () => { stopOwn?.(); stopPoll(); };
 };
 
 // ---- paying this browser what the server says it is owed ----------------------------------------------------------------------

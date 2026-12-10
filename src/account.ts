@@ -106,18 +106,15 @@ export function openAccount(tab = 'account') {
     },
 
     // ---- Affiliates ---------------------------------------------------------------------------------------
+    // Nothing reads a referral link, counts referred players or pays a kickback yet, so the tab offers none of that: no link, no balance, no
+    // tier the player is "on". It says what is planned and that it is not available.
     affiliates() {
-      const link = `${location.origin}/?ref=${encodeURIComponent(state.name)}`;
       const tiers = [[1, 1, 0], [2, 1.5, 100], [3, 2, 1000], [4, 2.5, 2500], [5, 3, 5000]];
-      pane.innerHTML = `${head('Affiliates', 'Invite friends and earn a kickback on what they wager. Demo mode: referrals need a server, so the numbers stay at zero.')}
-        <div class="ac-stats three"><div class="ac-stat"><b class="pos">Tier 1</b><span>1% kickback</span></div><div class="ac-stat">${money(0)}<span>Total wagered by referrals</span></div><div class="ac-stat"><b>0</b><span>Current users</span></div></div>
-        <div class="ac-card"><h3>Share your referral link</h3><p class="ac-note">Friends who open this link are prompted to use your code.</p>
-          <div class="ac-inline"><input readonly value="${esc(link)}" id="acRef"><button class="btn btn-ghost" id="acRefCopy">${icon('copy')} Copy</button></div></div>
-        <div class="ac-card ac-split"><div><h3>Affiliate balance</h3><p class="ac-note">Cash out your affiliate earnings as coins. Minimum cash out is 1 coin.</p></div><button class="btn btn-ghost" disabled>${money(0)} Cash out</button></div>
-        <h3 class="ac-tier-h">Affiliate tiers</h3>
-        <div class="ac-tiers">${tiers.map(([t, p, need], i) => `<div class="${i === 0 ? 'on' : ''}"><b>Tier ${t}</b><span>${p}% kickback</span><em>${need.toLocaleString('en-US')} coins referred</em></div>`).join('')}</div>`;
-      $('#acRefCopy', pane).onclick = () => copy(link);
-      $('#acRef', pane).onfocus = e => e.target.select();
+      pane.innerHTML = `${head('Affiliates', 'Not available yet. There is no referral link to share today, and nothing is tracked or paid.')}
+        <div class="ac-card"><h3>What is planned</h3><p class="ac-note">Invite friends with a personal link and get a small share of what they wager, in play coins. When the program opens, your link and your affiliate balance will be on this page.</p></div>
+        <h3 class="ac-tier-h">Planned tiers</h3>
+        <p class="ac-note">These may change before the program opens.</p>
+        <div class="ac-tiers">${tiers.map(([t, p, need]) => `<div><b>Tier ${t}</b><span>${p}% kickback</span><em>${need.toLocaleString('en-US')} coins referred</em></div>`).join('')}</div>`;
     },
 
     // ---- Options ------------------------------------------------------------------------------------------

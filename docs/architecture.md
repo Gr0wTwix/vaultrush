@@ -53,6 +53,7 @@ src/
   splash.ts         removes the loading screen (drawn by index.html itself) once the first page is drawn, after at least 0.9 s
   art.ts            an item's picture (Valve's image address; a grey tile when it is missing)
   ui.ts             shared UI helpers: money, item cards, case pictures, the reel, dialogs
+  betbar.ts         the phone bet bar: moves a game's own stake field and main button into a bar that stays above the bottom menu
   views/            one module per page (home, cases, battles, crash, double, ...); every page except Home is its own file, loaded when first opened
   css/              app.css plus one file per area; compliance.css holds auth, limits, KYC, overview
 supabase/
@@ -75,6 +76,9 @@ supabase/
   migrations/0018_server_limits.sql   every responsible-play limit, cool-off and self-exclusion enforced by wallet_gate(); my_limits(); see compliance.md
   migrations/0036_battle_speed.sql  a live battle's speed, fixed by its creator before anyone joins
   migrations/0037_vaultrush_spins.sql  the VaultRush Spins option of a live battle (on by default)
+  migrations/0038_money_rule_fixes.sql  five money rules closed: seed rotation during Mines, the Crash automatic cash-out, refunds that kept rewards, item-only upgrades and place_bet past the gate
+  migrations/0039_private_rows.sql  a player reads only their own chat_messages and round_bets rows; everyone else's come from the id-free public_* functions
+  migrations/0040_weekly_race.sql  the weekly race board: weekly_race() for players and visitors, names only, no prizes
   migrations/0035_social.sql  player cards, rare drops announced in the chat, battles shared to the chat, privacy settings on the server
   migrations/0034_boot_and_signals.sql  boot_public(): the six start-up answers in one call; empty change signals on the private topic 'public-signals' for visitors
   migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
@@ -93,10 +97,11 @@ supabase/
   migrations/0020_rate_limits.sql   chat and promo-code rate limits
   migrations/0019_admin_wallet.sql   the admin Wallets page: totals, search, wallet overview, ledger and bets viewers, the audited coin adjustment; see admin-site.md
   functions/steam-login      Steam OpenID sign-in
-  functions/close-login      finishes account deletion
+  functions/close-login      finishes account deletion (scrambles the e-mail, removes the sign-in's metadata, bans the login)
   functions/_shared          Steam OpenID verification and name/avatar parsing (unit-tested)
 tests/               fairness, SQL (PGlite, every migration), the wallet and every game, the catalogue, the operator alerts, RNG, KYC, AML, accounts, sign-up, Steam, avatar, state, legal pages, the reel
-public/assets/       case pictures (cases/<case id>.webp) and the home page pictures (home/)
+public/assets/       case pictures (cases/<case id>.webp) and the home page pictures (home/): fixed names, never cached for long
+(build) immutable/   where the build writes its fingerprinted scripts, styles and fonts (assetsDir); cached for a year by vercel.json
 public/catalogue/    the whole CS2 catalogue as static files (generated)
 public/brand/        the logo (logo-dark.svg), the wordmark without the V (wordmark-dark.svg), the V mark alone (mark.svg) and the link-preview picture (social-card.jpg)
 public/favicon.*, apple-touch-icon.png, icon-192/512.png, site.webmanifest   browser tab, home-screen and app icons
@@ -141,7 +146,9 @@ With a database, a visitor who is not signed in sees the same live site as a pla
 
 A visitor never reads a table that holds account ids. `live.ts` and `rounds.ts` switch to the `public_*` functions (`public_chat`, `public_lobbies`, `public_live_battle`, `public_round_bets`, `public_current_bets`), which return names only: bets carry no `user_id`, battle seats no `uid`, a coinflip's winner is told as `creator` or `joiner`. Realtime feeds on those tables are replaced by `pollChanges()`, which asks again every few seconds (chat 3 s, bets 1.5 s, lobbies 2.5 s; nothing while the tab is hidden) and reports what is new or changed. The round table itself has no personal data, so visitors read it and its realtime feed directly; `watch_round()` moves a round on for them like `advance_round()` does for players. On the shared channel a visitor listens without being counted as online. Acting still needs an account: the gates above are unchanged.
 
-Without a database, or with one that has not run `0033`, the visitor's probe fails and the site stays simulated (bot chat, local rounds); the chat shows "Connecting to the live chat…" for up to 6 seconds before it falls back.
+Without a database the site is the browser-only demo: bot chat, local rounds, simulated players, each marked as simulated. With a database that cannot be reached (or one that has not run `0033`, for a visitor) the probe fails; the chat shows "Connecting to the live chat…" for up to 6 seconds and then says that it is not available. It never shows the simulated room on a site that has a database.
+
+**Signed-in players and other players' rows (0039).** The chat and the round bets are read by everyone through `public_chat`, `public_round_bets` and `public_current_bets`; the two tables show a signed-in player only their own rows. `rounds.ts` adds the player's own bets in full from the table and from Realtime (row-level security lets through exactly those) and ignores the id-free copies of them. Lobbies (`live_battles`, `live_coinflips`) are still read from their tables by signed-in players.
 
 **Change signals (0034).** Visitors may not read the tables with account ids, so their pages read through the `public_*` functions. Instead of asking every few seconds, they listen on the private Realtime topic `public-signals`: the database sends an empty broadcast (`chat`, `bets` or `lobbies`) whenever those rows change, and `pollChanges()` then asks right away (at most every 0.7 seconds, bursts merged). While signals arrive the regular asking slows to every 15 seconds as a safety net; coming back to a hidden tab asks at once. Anyone may listen on the topic, only the database may send to it (Realtime's RLS on `realtime.messages`), and the signal carries no data. Without `0034` the channel is refused and the pages keep asking on their usual clock.
 
@@ -157,6 +164,7 @@ With the server wallet on, every stake passes `wallet_gate()` in the database (a
 
 - **A new game or action:** take the wager with `debit()` (it applies every gate), pay out with `credit()`, log bonuses with `grant()`. Put `data-needs-auth="bet"` (or another kind) on its button.
 - **A new stored setting:** add it to `newGameState()` and `GameState` (`types.ts`). `load()` merges saved data over the defaults, so old saves keep working.
+- **A game's controls on a phone:** call `dockBetBar(el, [stakeField, mainButton])` from the view and call what it returns when the view is left. The elements themselves are moved (never copied), so the game keeps one stake and one button; the bar is sticky above the bottom menu, rests above the footer at the end of the page, and rises above the on-screen keyboard. Coinflip and the battle lobby do not use it: their controls are at the top of the page already.
 - **A new page:** add a module under `views/` and a route to `ROUTES` in `app.ts` whose loader imports it (`() => import('./views/x.js').then(m => m.render)`), so the page is its own file. A newer navigation wins over a page still loading; if a page file is missing after a deploy, the router reloads once. Do not import a page module from shared code (that pulls it into the main file): move what is shared out, as `pot.ts` and `LEVEL_CASES` in `data.ts` were. Note the Race page route is `/leaderboard`.
 - **Page addresses:** pages have real paths (`/crash`, `/case/<id>`). Link with a plain `<a href="/crash">`: one click listener in `app.ts` turns same-site links into in-page moves (it leaves alone links another handler cancelled, such as the sign-in guards, new-tab and modifier clicks, and `#` links). From code, use `go('/crash')` from `nav.ts`. Files are referenced from the site root (`/assets/…`, `/brand/…`), and the build uses base `/`. On Vercel, `vercel.json` sends every address without a file extension to `index.html`, so a missing file still answers 404. Old `#/x` links are forwarded to `/x` at start-up and when clicked. Sign-in and e-mail links always return to the site root. Each page sets the tab title (`titleFor()`). The admin site keeps `#/` addresses (it is private and not indexed).
 

@@ -4,6 +4,7 @@ import { bet, annotate, pickWeighted, floatsFor } from '../fair.js';
 import { watchableLiveBattles, shareBattleToChat, tellBalance, isLive, liveMe, createLiveBattle, joinLiveBattle, callLiveBot, leaveLiveBattle, getLiveBattle, openLiveBattles, myLiveBattles, liveBattleSeed, watchBattles, refundOnce, settleOnce, isSettled, onReconcile, type LiveBattle } from '../live.js';
 import { pushBet, pushDrop } from '../feed.js';
 import { $, $$, esc, fmt, money, caseArt, itemCard, spinReel, toast, confetti, icon, avatar, sleep, SPEEDS, ROUND_PAUSE, speedSeg, modal, itemArt, preloadImages, bringIntoView } from '../ui.js';
+import { dockBetBar } from '../betbar.js';
 import { sfx } from '../sfx.js';
 
 import { FORMATS, decide, shareOf } from '../battle-math.js';
@@ -74,7 +75,7 @@ async function createBattle(ids, format, mode, preBots = [], speed = state.speed
   const id = `b${seq++}`;
   // Seats taken by lobby bots are already filled; the rest wait until you "Call bot".
   const joined = players.map((_, i) => i === 0 || i <= preBots.length);
-  const b = { id, ids, format, mode, speed: speedOf(speed), vrSpins, players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false, viewers: 1 + Math.floor(Math.random() * 9) };
+  const b = { id, ids, format, mode, speed: speedOf(speed), vrSpins, players, results, tickets, ...outcome, pot, cost, credited: false, jackpotF: floats[floats.length - 1], joined, started: false, cancelled: false };
   annotate(entry, `${FORMATS[format].label} ${MODES[mode].label}: totals ${outcome.totals.map(fmt).join(' / ')}; winner(s) ${outcome.winners.map(i => players[i].name).join(', ')}`, `${tickets.flat().join(',')}|${floats[floats.length - 1].toFixed(6)}`);
   battles.set(id, b);
   return b;
@@ -94,6 +95,9 @@ function settle(b) {
   b.payout = payout;
 }
 
+/** "2/4 players seated": the one count the page really has. (Nobody counts who is watching, so the page does not claim to.) */
+const seatedHtml = (b: any): string => `${icon('user')} ${b.joined.filter(Boolean).length}/${b.players.length}<span class="sr-only"> players seated</span>`;
+
 // ---- live battles: the server seats the players and draws the seed; every browser derives the same result from it ----
 const validBattle = (r: LiveBattle): boolean => !!FORMATS[r.format] && !!MODES[r.mode] && r.seats.length === FORMATS[r.format].size && r.case_ids.length > 0 && r.case_ids.every(id => !!CASE[id]);
 function toBattle(r: LiveBattle): any {
@@ -102,7 +106,7 @@ function toBattle(r: LiveBattle): any {
     live: true, id: r.id, ids: [...r.case_ids], format: r.format, mode: r.mode, speed: speedOf(r.speed), vrSpins: r.vr_spins !== false, cost: costOf(r.case_ids), hash: r.server_hash, clientSeed: r.client_seed,
     players: r.seats.map(x => (x ? { name: x.name, bot: x.bot, uid: x.uid } : { name: '', bot: false, uid: null })),
     joined: r.seats.map(Boolean), me: r.seats.findIndex(x => !!x && x.uid === me), isCreator: r.creator === me,
-    running: r.status === 'running', started: false, cancelled: r.status === 'cancelled', credited: false, viewers: r.seats.filter(Boolean).length,
+    running: r.status === 'running', started: false, cancelled: r.status === 'cancelled', credited: false,
   };
 }
 /** Same maths as a simulated battle: one float per player per round plus one for ties and jackpots, all from the revealed seed. */
@@ -310,7 +314,7 @@ export function renderCreate(el) {
     if (b) go(`/battle/${b.id}`);
   };
   drawFormats(); drawModes(); drawPicked();
-
+  return dockBetBar(el, [$('#createBtn', el)]);                      // on a phone the button (it shows the cost) stays in reach while cases are picked
 }
 
 /** Landing page of Case battles: only the open battles, with a button that opens the creator. */
@@ -500,7 +504,7 @@ function drawBattle(el, b) {
     <div class="bt-top">
       <a class="back" href="/battles">← Back to battles</a>
       <div class="bt-title"><h1>${FORMATS[b.format].label} ${MODES[b.mode].label}</h1><div class="bt-tags">${modeTag(b.mode)}<span class="tag speed-tag">${icon('bolt')} ${SPEED_LABEL[speedOf(b.speed)]}</span></div></div>
-      <div class="bt-tools"><span class="viewers" title="Watching this battle">${icon('user')} ${b.viewers}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
+      <div class="bt-tools"><span class="viewers seated" title="Players seated in this battle">${seatedHtml(b)}</span><a class="btn btn-ghost btn-sm" href="/fair" title="${b.live ? 'Server hash ' + b.hash : 'Fairness'}">${icon('fair')} Fairness</a>${b.live ? '<button class="btn btn-ghost btn-sm" id="chatB" data-needs-auth="chat">Share to chat</button>' : ''}</div>
     </div>
     <div class="bt-sub">
       <div class="bt-total"><span class="muted small">Total cost</span><span>${money(b.cost)}</span></div>
@@ -655,8 +659,7 @@ function drawBattle(el, b) {
     const before = b.joined.slice();
     r.seats.forEach((x, i) => { b.joined[i] = !!x; b.players[i] = x ? { name: x.name, bot: x.bot, uid: x.uid } : { name: '', bot: false, uid: null }; });
     b.me = r.seats.findIndex(x => !!x && x.uid === liveMe());
-    b.viewers = r.seats.filter(Boolean).length;
-    $('.viewers', el).innerHTML = `${icon('user')} ${b.viewers}`;
+    $('.seated', el).innerHTML = seatedHtml(b);
     b.players.forEach((_, i) => redrawSeat(i, !before[i] && b.joined[i]));
     refreshCtl();
     if (r.status === 'running' && !b.running) {
@@ -735,16 +738,17 @@ function drawBattle(el, b) {
       if (!live() || b.cancelled) return;
       b.started = true;
       $('#lobbyCtl', el)?.remove();
-      // Countdown while "waiting for the block" that seeds the rolls (shown as a big overlay).
+      // Countdown before the first case (shown as a big overlay). A live battle shows the start of the hash its seed was committed under
+      // (the whole hash is on the Fairness button); there is no block to wait for, so none is shown.
       const stage = $('.battle-stage', el);
       bringIntoView(stage);                                              // on a phone the arena starts below the buttons: show the countdown and the reels
       const ov = document.createElement('div');
       ov.className = 'countdown-ov';
-      const block = 4e8 + Math.floor(b.jackpotF * 1e8);
+      const seedNote = b.live && b.hash ? `<code>seed hash ${esc(String(b.hash).slice(0, 12))}…</code>` : '';
       stage.append(ov);
       for (let n = 3; n >= 1; n--) {
         if (!live()) { ov.remove(); return; }
-        ov.innerHTML = `<b class="cd-num">${String(n).padStart(2, '0')}</b><span>Waiting for block</span><code>#${block.toLocaleString('en-US')}</code>`;
+        ov.innerHTML = `<b class="cd-num">${String(n).padStart(2, '0')}</b><span>Battle starts</span>${seedNote}`;
         sfx.tick();
         await sleep(SPD === 'turbo' ? 350 : 750);
       }

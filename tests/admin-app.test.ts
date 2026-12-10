@@ -1,7 +1,7 @@
 // The admin site against a fake API: every sign-in step, the panel for different roles, and the pages (staff, permissions, audit, explorer).
 // The rules themselves are tested in admin-db.test.ts; here we check that the screens show the right step and call the right functions.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AdminGiveaway, AdminRace, AdminRain, Analytics, SystemInfo, FeatureFlag, ViewAs, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, WeeklyRaceView, Analytics, SystemInfo, FeatureFlag, ViewAs, LegalDocFull, LegalOverview, PrivacyQueue, AnnouncementRow, Economy, RiskOverview, SharedGroup, FairnessRun, GameSettings, KycRequest, Promo, RewardSettings, RgOverview } from '../src/admin/api.js';
 import type { AdjustResult, Admin, AdminApi, AuditRow, BetRow, CatCase, CatCaseFull, CatItem, CatSave, ChatMsg, ChatSettings, Controls, Dashboard, FlipRoom, LedgerRow, Matrix, PlayerProfile, PlayerRow, QueryResult, RoundRow, Status, WalletFound, WalletOverview, WalletTotals } from '../src/admin/api.js';
 import { boot, type AdminApp } from '../src/admin/app.js';
 
@@ -137,7 +137,7 @@ const VIEW: ViewAs = { player: { id: 'p1', name: 'Nova <v>', joined: '2026-11-18
 const CAT_ITEMS: CatItem[] = [{ id: 'c', name: 'AWP | Asiimov', rarity: 'covert', value: 50 }];
 const unlocked = (o: Partial<Status> = {}): Status => ({ is_admin: true, role: 'owner', label: 'Owner', rank: 100, mfa: true, password_set: true, unlocked: true, expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), ...o });
 
-interface Fake { api: AdminApi; calls: Record<string, any[][]>; state: { user: { id: string } | null; status: Status; perms: string[]; factors: { id: string; status: string }[]; unlockResult: any; admins: Admin[]; audit: AuditRow[]; queryResult: QueryResult; controls: Controls; overview: WalletOverview; adjustFails: string | null } }
+interface Fake { api: AdminApi; calls: Record<string, any[][]>; state: { user: { id: string } | null; status: Status; perms: string[]; factors: { id: string; status: string }[]; unlockResult: any; admins: Admin[]; audit: AuditRow[]; queryResult: QueryResult; controls: Controls; overview: WalletOverview; weekly: WeeklyRaceView | null; adjustFails: string | null } }
 function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}): Fake {
   const calls: Fake['calls'] = {};
   const state: Fake['state'] = {
@@ -153,6 +153,7 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     ],
     queryResult: { columns: ['display_name', 'id'], rows: [{ display_name: 'Kai', id: 'k' }, { display_name: 'Mirage', id: 'm' }], truncated: false },
     controls: { ...CONTROLS }, overview: overview(), adjustFails: null,
+    weekly: { starts_at: '2026-12-07T00:00:00Z', ends_at: '2026-12-14T00:00:00Z', players: 2, prizes: [], top: [{ rank: 1, name: '<i>Nova</i>', wagered: 300 }, { rank: 2, name: 'Anonymous', wagered: 200 }] } as WeeklyRaceView | null,
     ...over,
   };
   const rec = <T,>(name: string, fn: (...a: any[]) => T) => (...a: any[]): T => { (calls[name] ||= []).push(a); return fn(...a); };
@@ -229,6 +230,7 @@ function fake(over: Partial<Fake['state']> = {}, apiOver: Partial<AdminApi> = {}
     announce: rec('announce', async () => undefined),
     endAnnouncement: rec('endAnnouncement', async () => undefined),
     races: rec('races', async () => RACES),
+    weeklyRace: rec('weeklyRace', async () => state.weekly),
     saveRace: rec('saveRace', async () => undefined),
     payRace: rec('payRace', async () => ({ winners: 2, paid: 150 })),
     cancelRace: rec('cancelRace', async () => undefined),
@@ -292,6 +294,15 @@ describe('the three-step sign-in', () => {
   it('says so when there is no database connection', async () => {
     await start(fake({}, { configured: () => false }));
     expect(root.textContent).toMatch(/not configured/i);
+  });
+
+  it('shows the Vaultrush logo with the ADMIN tag, on the sign-in card and in the panel', async () => {
+    await start(fake({ user: null }));
+    const logo = q('.gate-card .brand img') as HTMLImageElement;
+    expect(logo.getAttribute('alt')).toBe('Vaultrush');
+    expect(logo.getAttribute('src')).toMatch(/^data:image\/svg\+xml|logo-white/);          // a small file: the build inlines it
+    expect(logo.getAttribute('width')).toBeTruthy(); expect(logo.getAttribute('height')).toBeTruthy();   // its place is kept before the file arrives
+    expect(q('.gate-card .brand .tag').textContent).toBe('ADMIN');
   });
 
   it('step 1: signed out shows only the Steam button', async () => {
@@ -1031,6 +1042,20 @@ describe('step E part 1: rewards and announcements', () => {
 
 describe('step E part 2: events', () => {
   const E2 = [...OWNER_PERMS, 'rewards.view', 'races.manage', 'rain.manage', 'giveaways.manage'];
+
+  it('races: the weekly race is shown under the staff races, to read only, with names as players see them', async () => {
+    const f = fake({ perms: E2 }); await start(f); await goto('events', '#weekRace');
+    const box = q('#weekRace');
+    expect(box.textContent).toMatch(/Monday 00:00 UTC/);
+    expect([...box.querySelectorAll('tbody tr')].map(r => [...r.children].map(td => td.textContent!.trim()).join(' '))).toEqual(['1 <i>Nova</i> 300.00', '2 Anonymous 200.00']);
+    expect(box.querySelector('i, button, input')).toBeNull();                              // names are text, and there is nothing to press
+    expect(box.textContent).toMatch(/no prizes/i);
+  });
+  it('races: a database without the weekly race says so instead of showing an empty board', async () => {
+    const f = fake({ perms: E2, weekly: null }); await start(f); await goto('events', '#weekRace');
+    expect(q('#weekRace').textContent).toMatch(/0040/);
+    expect(q('#weekRace table')).toBeNull();
+  });
 
   it('races: the list is escaped; an ended race can be paid; a new race sends its prizes and games', async () => {
     const f = fake({ perms: E2 }); await start(f); await goto('events', 'tr[data-r="4"]');

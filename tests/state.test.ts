@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { confirmAge } from '../src/rg.js';
 import {
   START_BALANCE, XP_PER_COIN, credit, debit, debitError, grant, isExcluded, level, levelFromXp, logTx, recordBet,
-  resetAccount, round2, state, xpForLevel, addItems, removeItems,
+  resetAccount, round2, state, xpForLevel, addItems, removeItems, stakeBlockReason,
 } from '../src/state.js';
 
 beforeEach(() => { resetAccount(); confirmAge(state.rg); });
@@ -82,6 +82,15 @@ describe('self-exclusion', () => {
     state.excludedUntil = Date.now() - 1;
     expect(isExcluded()).toBe(false);
     expect(debit(1)).toBe(true);
+  });
+  it('also blocks a stake that is not coins (an upgrade paid with items), like the database does', () => {
+    expect(stakeBlockReason(25)).toBeNull();
+    state.excludedUntil = Date.now() + 60_000;
+    expect(stakeBlockReason(25)).toMatch(/Self-exclusion/);
+    state.excludedUntil = 0;
+    state.rg.limits.maxBet = 5;
+    expect(stakeBlockReason(25)).toMatch(/maximum bet/);                 // the item's value counts as the stake
+    expect(stakeBlockReason(5)).toBeNull();
   });
 });
 

@@ -119,20 +119,24 @@ type Change<T> = (event: 'INSERT' | 'UPDATE' | 'DELETE', row: T) => void;
 /** Subscribe to every change of a table (row-level security still decides what this player may see). */
 export const watchTable = <T>(table: string, cb: Change<T>): Promise<() => void> => watch<T>(table, cb);
 
-// ---- change signals for visitors (0034) ----------------------------------------------------------------------------------------
-// The database sends an empty broadcast ('chat', 'bets' or 'lobbies') on the private topic 'public-signals' whenever those rows change. A visitor's
+// ---- change signals (0034) -----------------------------------------------------------------------------------------------------
+// The database sends an empty broadcast ('chat', 'bets' or 'lobbies') on the private topic 'public-signals' whenever those rows change. The
 // page then asks right away instead of waiting for its clock, and while signals arrive the clock slows down to a safety net. The signal carries
 // no data; what the page shows still comes only from the id-free public_* functions. Without 0034 the channel is refused and nothing changes.
+// Visitors use it for everything they watch; signed-in players use it for the chat and for other players' round bets (0039), which they read
+// through the same id-free functions.
 export type SignalKind = 'chat' | 'bets' | 'lobbies';
 const kickers: Record<SignalKind, Set<() => void>> = { chat: new Set(), bets: new Set(), lobbies: new Set() };
 let signals: any = null, signalsOn = false;
-/** While signals arrive, a visitor's page still asks this often, in case one is lost. */
+/** While signals arrive, the page still asks this often, in case one is lost. */
 export const SIGNAL_POLL_MS = 15_000;
 const kickAll = (): void => { for (const set of Object.values(kickers)) set.forEach(f => f()); };
+/** Ask now, without waiting for a signal: after this browser itself changed something of that kind. */
+const nudge = (kind: SignalKind): void => kickers[kind].forEach(f => f());
 function startSignals(): void {
-  if (signals || me || !live) return;
+  if (signals || !live) return;
   void getClient().then(c => {
-    if (signals || me || !live) return;
+    if (signals || !live) return;
     const ch = c.channel('public-signals', { config: { private: true } });
     for (const k of Object.keys(kickers) as SignalKind[]) ch.on('broadcast', { event: k }, () => kickers[k].forEach(f => f()));
     signals = ch;
@@ -151,7 +155,7 @@ function stopSignals(): void {
 export const signalsConnected = (): boolean => signalsOn;
 
 /**
- * A visitor's stand-in for a realtime feed: ask again every few seconds and report what is new or changed since the last answer. The first answer only
+ * The stand-in for a realtime feed of rows that hold account ids: ask again every few seconds and report what is new or changed since the last answer. The first answer only
  * sets the starting point (the page has just loaded the same rows itself). `gone` decides whether a row that has disappeared is reported as deleted.
  * Nothing is asked while the tab is hidden; coming back asks at once. With a `kind`, a change signal asks at once (at most every 0.7 seconds) and,
  * while signals arrive, the clock slows to SIGNAL_POLL_MS.
@@ -281,8 +285,11 @@ export const watchFlips = (cb: Change<LiveFlip>): Promise<() => void> =>
 export const shareBattleToChat = (id: string): Promise<number> => call<number>('share_battle', { p_battle: id });
 
 export interface ChatRow { id: number; display_name: string; body: string; created_at: string; is_staff?: boolean; removed_at?: string | null; kind?: 'msg' | 'drop' | 'battle'; meta?: any }
+/** The latest messages, oldest first. Players and visitors read the same id-free list: names and text, an empty body for a removed message
+ *  (0033). The chat table itself shows a player only their own rows (0039). */
 export async function recentChat(limit = 30): Promise<ChatRow[]> {
-  if (!me) return (await call<ChatRow[]>('public_chat', { p_limit: limit })) ?? [];      // a visitor: oldest first, without account ids
+  if (!me) return (await call<ChatRow[]>('public_chat', { p_limit: limit })) ?? [];
+  try { return (await call<ChatRow[]>('public_chat', { p_limit: limit })) ?? []; } catch { /* a database before 0033: read the table as before */ }
   const c = await getClient();
   const full = await c.from('chat_messages').select('id, display_name, body, created_at, is_staff, removed_at, kind, meta').order('id', { ascending: false }).limit(limit);
   if (!full.error) return ((full.data as ChatRow[] | null) ?? []).reverse();
@@ -298,18 +305,14 @@ export async function reportChat(id: number, reason = ''): Promise<void> { await
 export async function sendChat(body: string): Promise<void> {
   const { error } = await (await getClient()).from('chat_messages').insert({ body });
   if (error) throw new Error(explain(error));                           // e.g. chat_too_fast (0020) becomes a readable sentence
+  nudge('chat');                                                        // show it now, like everyone else's: read back through public_chat
 }
-/** New messages, and changes to existing ones (a moderator removing a message). */
+/** New messages, and changes to existing ones (a moderator removing a message). The same for players and visitors: a change signal (0034), or
+ *  the clock, asks public_chat again. A row feed of the table would carry account ids, so it is not used (0039). */
 export const CHAT_POLL_MS = 3000;
-export const watchChat = async (cb: (m: ChatRow) => void, onChange?: (m: ChatRow) => void): Promise<() => void> => {
-  if (!me) return pollChanges(() => call<ChatRow[]>('public_chat', { p_limit: 30 }).then(r => r ?? []), m => m.id, m => (m.removed_at ? 'removed' : ''),
+export const watchChat = async (cb: (m: ChatRow) => void, onChange?: (m: ChatRow) => void): Promise<() => void> =>
+  pollChanges(() => call<ChatRow[]>('public_chat', { p_limit: 30 }).then(r => r ?? []), m => m.id, m => (m.removed_at ? 'removed' : ''),
     (ev, m) => { if (ev === 'INSERT') cb(m); else if (ev === 'UPDATE') onChange?.(m); }, CHAT_POLL_MS, undefined, 'chat');
-  const c = await getClient();
-  const ch = c.channel(`live-chat-${Math.random().toString(36).slice(2, 8)}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (p: any) => cb(p.new as ChatRow))
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_messages' }, (p: any) => onChange?.(p.new as ChatRow)).subscribe();
-  return () => { void c.removeChannel(ch); };
-};
 
 // ---- shared bet / drop feed and who is online (Realtime broadcast + presence, no tables) -------------------------------
 export interface FeedBet { user: string; game: string; amount: number; multi: number; payout: number }
@@ -331,7 +334,7 @@ export const onOnline = (fn: (n: number) => void): (() => void) => { onlineListe
 let joining: Promise<void> | null = null, presenceFor: string | null = null;
 /** Joins the shared channel once per page: two quick calls must not open it twice (a second copy would hear this page's own messages). */
 function startPresence(): Promise<void> {
-  startSignals();                                                     // visitors only: players get changes through Realtime on their own tables
+  startSignals();
   if (presence) return Promise.resolve();
   joining ??= joinPresence().finally(() => { joining = null; });
   return joining;

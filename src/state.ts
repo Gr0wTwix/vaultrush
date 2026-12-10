@@ -141,6 +141,10 @@ export function debit(amount: number): boolean {
   return true;
 }
 
+/** Why a stake may not be placed, or null. For stakes that debit() never sees: an upgrade paid with items passes the same gate as a coin bet, with
+ *  its whole value (items plus coins). With the server wallet the database decides (upgrade_item, migration 0038). */
+export const stakeBlockReason = (amount: number): string | null => (walletServer ? null : betBlockReason(state, round2(amount)));
+
 /** Why a bet was refused, for the toast. */
 export const debitError = (amount: number): string => (!authed ? LOGIN_REASON : !(amount > 0) ? 'Invalid amount' : (walletServer ? null : betBlockReason(state, amount)) ?? (!canAfford(amount) ? 'Not enough coins. Claim free coins at the top.' : 'Invalid amount'));
 
