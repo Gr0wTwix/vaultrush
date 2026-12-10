@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const srv = vi.hoisted(() => {
   const s = {
     visitorsAllowed: true, calls: [] as { fn: string; args: any }[], flips: [] as any[], chat: [] as any[], current: { rounds: [] as number[], bets: [] as any[] },
-    channels: [] as { name: string; key: string; private: boolean; tracked: number; removed: boolean; fire: (event: string) => void }[],
+    channels: [] as { name: string; key: string; private: boolean; tracked: number; removed: boolean; fire: (event: string) => void; change: (payload: any) => void }[],
     signalsAllowed: false,                                               // like a database without 0034: the signal channel is refused
+    tables: null as Record<string, any[]> | null, reads: [] as string[], // what a signed-in player's own table reads return (row-level security already applied)
   };
   const answer = (fn: string, args: any): any => {
     s.calls.push({ fn, args });
@@ -23,11 +24,11 @@ const srv = vi.hoisted(() => {
   };
   const client = {
     channel: (name: string, opts?: any) => {
-      const syncs: (() => void)[] = [], casts: Record<string, () => void> = {};
-      const rec = { name, key: opts?.config?.presence?.key ?? '', private: !!opts?.config?.private, tracked: 0, removed: false, fire: (event: string) => casts[event]?.() };
+      const syncs: (() => void)[] = [], casts: Record<string, () => void> = {}, rows: ((p: any) => void)[] = [];
+      const rec = { name, key: opts?.config?.presence?.key ?? '', private: !!opts?.config?.private, tracked: 0, removed: false, fire: (event: string) => casts[event]?.(), change: (p: any) => rows.forEach(h => h(p)) };
       s.channels.push(rec);
       const ch: any = {
-        on: (type: string, f: any, h: () => void) => { if (type === 'presence' && f?.event === 'sync') syncs.push(h); if (type === 'broadcast') casts[f.event] = h; return ch; },
+        on: (type: string, f: any, h: any) => { if (type === 'presence' && f?.event === 'sync') syncs.push(h); if (type === 'broadcast') casts[f.event] = h; if (type === 'postgres_changes') rows.push(h); return ch; },
         subscribe: (cb?: (st: string) => void) => { cb?.(name === 'public-signals' && !s.signalsAllowed ? 'CHANNEL_ERROR' : 'SUBSCRIBED'); syncs.forEach(h => h()); return ch; },
         track: async () => { rec.tracked++; }, presenceState: () => ({}), send: async () => {},
       };
@@ -35,7 +36,12 @@ const srv = vi.hoisted(() => {
       return ch;
     },
     removeChannel: async (ch: any) => { if (ch?.rec) ch.rec.removed = true; },
-    from: () => { throw new Error('a visitor must not read tables with account ids'); },
+    from: (table: string) => {
+      if (!s.tables) throw new Error('a visitor must not read tables with account ids');
+      s.reads.push(table);
+      const q: any = { select: () => q, eq: () => q, gt: () => q, order: () => q, limit: () => q, then: (ok: (v: any) => void) => ok({ data: (s.tables![table] ?? []).map(r => ({ ...r })), error: null }) };
+      return q;
+    },
   };
   return { s, answer, client };
 });
@@ -47,7 +53,7 @@ vi.mock('../src/backend.js', async importOriginal => ({
   getClient: async () => srv.client,
 }));
 
-import { getLiveBattle, initLive, isLive, isWatching, liveMe, myLiveFlips, onOnline, openLiveFlips, pollChanges, recentChat, stopLive, watchFlips } from '../src/live.js';
+import { getLiveBattle, initLive, isLive, isWatching, liveMe, myLiveFlips, onOnline, openLiveFlips, pollChanges, recentChat, stopLive, watchChat, watchFlips } from '../src/live.js';
 import { advanceRound, roundBets, watchRoundBets } from '../src/rounds.js';
 import { on } from '../src/state.js';
 
@@ -59,7 +65,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   await initLive(`player-${++run}`);                                       // every test starts from a signed-in player, so its own probes are fresh
   await vi.advanceTimersByTimeAsync(10);
-  Object.assign(srv.s, { visitorsAllowed: true, signalsAllowed: false, calls: [], flips: [], chat: [], current: { rounds: [], bets: [] }, channels: [] });
+  Object.assign(srv.s, { visitorsAllowed: true, signalsAllowed: false, calls: [], flips: [], chat: [], current: { rounds: [], bets: [] }, channels: [], tables: null, reads: [] });
   lives = []; off = on('live', (v: boolean) => lives.push(v));
 });
 afterEach(() => { off(); vi.useRealTimers(); });
@@ -199,6 +205,64 @@ describe('changes for a visitor, by asking again', () => {
   });
 });
 
+describe('a signed-in player reads other players\' rows without account ids (0039)', () => {
+  const pub = (o: any = {}) => ({ id: 1, round_id: 9, user_id: null, display_name: 'Nova', lane: '', amount: '2', auto_cashout: null, riding: '2', locked: '0', cashouts: [], done: false, ...o });
+  const signIn = async (): Promise<void> => { srv.s.signalsAllowed = true; await initLive('me-uid'); await vi.advanceTimersByTimeAsync(10); srv.s.calls = []; };
+
+  it('the chat comes from public_chat, never from the table', async () => {
+    await signIn();
+    srv.s.tables = {};
+    srv.s.chat = [{ id: 5, display_name: 'Quill', body: 'gl', created_at: '' }];
+    expect((await recentChat()).map(m => m.body)).toEqual(['gl']);
+    expect(fns()).toContain('public_chat');
+    expect(srv.s.reads).toEqual([]);
+  });
+
+  it('new and removed chat messages arrive by change signal, read through public_chat', async () => {
+    await signIn();
+    srv.s.chat = [{ id: 5, display_name: 'Quill', body: 'gl', created_at: '', removed_at: null }];
+    const added: number[] = [], changed: number[] = [];
+    const stop = await watchChat(m => added.push(m.id), m => changed.push(m.id));
+    await vi.advanceTimersByTimeAsync(800);
+    expect(srv.s.channels.filter(c => c.name.startsWith('live-chat'))).toHaveLength(0);          // no row feed of the table, which would carry account ids
+    srv.s.chat = [...srv.s.chat, { id: 6, display_name: 'Nova', body: 'hi', created_at: '', removed_at: null }];
+    srv.s.channels.filter(c => c.name === 'public-signals').at(-1)!.fire('chat');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(added).toEqual([6]);
+    srv.s.chat = srv.s.chat.map(m => (m.id === 6 ? { ...m, body: '', removed_at: 'now' } : m));
+    srv.s.channels.filter(c => c.name === 'public-signals').at(-1)!.fire('chat');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(changed).toEqual([6]);
+    stop();
+  });
+
+  it('a round\'s bets: everyone else without ids, the player\'s own bet in full from the table', async () => {
+    await signIn();
+    srv.s.tables = { round_bets: [{ id: 2, round_id: 9, user_id: 'me-uid', display_name: 'Anonymous', lane: '', amount: '5', auto_cashout: '2.5', riding: '5', locked: '0', cashouts: [], done: false }] };
+    const bets = await roundBets(9);
+    expect(bets.map(b => b.id)).toEqual([1, 2]);
+    expect(bets[0]).toMatchObject({ user_id: null, display_name: 'Nova' });
+    expect(bets[1]).toMatchObject({ user_id: 'me-uid', auto_cashout: 2.5, amount: 5 });
+  });
+
+  it('following the bets: other players by signal without ids, and the id-free copy of the player\'s own bet never replaces the full one', async () => {
+    await signIn();
+    srv.s.tables = { round_bets: [] };
+    srv.s.current = { rounds: [9], bets: [pub()] };
+    const seen: [string, number, string | null][] = [];
+    const stop = await watchRoundBets((ev, b) => seen.push([ev, b.id, b.user_id]));
+    await vi.advanceTimersByTimeAsync(800);
+    // my own bet arrives through Realtime (row-level security lets through only my rows), in full
+    srv.s.channels.filter(c => c.name.startsWith('live-round_bets')).at(-1)!.change({ eventType: 'INSERT', new: { id: 2, round_id: 9, user_id: 'me-uid', display_name: 'Anonymous', lane: '', amount: '5', auto_cashout: '2.5', riding: '5', locked: '0', cashouts: [], done: false }, old: {} });
+    // then the signal: the public list now holds a new bet of someone else and the id-free copy of mine
+    srv.s.current = { rounds: [9], bets: [pub(), pub({ id: 2, display_name: 'Anonymous', amount: '5', riding: '5' }), pub({ id: 3, display_name: 'Quill' })] };
+    srv.s.channels.filter(c => c.name === 'public-signals').at(-1)!.fire('bets');
+    await vi.advanceTimersByTimeAsync(300);
+    expect(seen).toEqual([['INSERT', 2, 'me-uid'], ['INSERT', 3, null]]);
+    stop();
+  });
+});
+
 describe('signing in and out', () => {
   it('a visitor who signs in joins again as themselves (counted as online), and pages redraw once the probe answers', async () => {
     await initLive('');
@@ -211,7 +275,9 @@ describe('signing in and out', () => {
     const shared = srv.s.channels.filter(c => c.name === 'vaultrush-live');
     expect(shared[0]!.removed).toBe(true);
     expect(shared.at(-1)).toMatchObject({ key: 'me-uid', tracked: 1 });
-    expect(srv.s.channels.filter(c => c.name === 'public-signals').every(c => c.removed)).toBe(true);   // a player gets changes through Realtime instead
+    const sig = srv.s.channels.filter(c => c.name === 'public-signals');
+    expect(sig[0]!.removed).toBe(true);                                      // the visitor's own is closed,
+    expect(sig.at(-1)).toMatchObject({ private: true, removed: false });     // and the player listens to the same signals: other players' rows are read without ids too (0039)
   });
 
   it('signing out carries on as a visitor without switching live play off in between', async () => {

@@ -8,7 +8,7 @@ Signed-in cloud players can play **case battles** and **coinflip** against each 
 |---|---|---|
 | Case battles | Yes | Lobbies in `live_battles`; seats, bots and the start are handled by SQL functions; every browser derives the result from the revealed seed |
 | Coinflip | Yes | `live_coinflips`; the database draws the result when someone joins, or when the creator calls a house bot |
-| Chat | Yes | The existing `chat_messages` table plus Supabase Realtime; the online counter uses Realtime presence |
+| Chat | Yes | The existing `chat_messages` table, read by everyone through `public_chat()` (names and text, no account ids) and refreshed by a change signal; the online counter uses Realtime presence |
 | Bet and drop feed | Yes | Realtime broadcast between browsers (no table) |
 | **Crash** and **Double** | Yes (needs `0005_rounds.sql`) | One round per game run by the database clock; every player sees the same round, everyone's bets on the right, the same result |
 | Other games (plinko, mines, cases, upgrade) | Solo, as before | They have no second player |
@@ -37,7 +37,7 @@ The database keeps **one current round per game**. Nothing runs in the backgroun
 | Secret | the crash point stays hidden until the crash instant (the seed is revealed when the round is finished) | the tile is revealed when betting closes, since nobody can bet any more |
 | Bets | one per player; optional auto cash-out | several lanes per player, but not purple with gray; repeating a lane adds to it |
 | Cash-out | requested by the player, timed by the **server clock** (the multiplier is the server's, not the browser's); partial shares like before (7 at most) | n/a |
-| Auto cash-out | applied by the server at the crash if the target is below the crash point | n/a |
+| Auto cash-out | it binds: once the multiplier has reached it, the whole bet leaves at exactly that multiplier, whether the page asks at that moment (it does) or the server settles it at the crash; a cash-out by hand is only possible below it (`0038`) | n/a |
 
 Fairness: the seed hash is public from the round's creation; `float = HMAC-SHA256(seed, "<round id>:0:0") / 2^32`; crash point `min(10000, max(1, floor(97 / (1 - f)) / 100))`; double tile `floor(f x 15)`. `tests/rounds-db.test.ts` recomputes both from the revealed seed.
 
@@ -97,3 +97,4 @@ Tested in `tests/live-db.test.ts` (runs the real SQL in PGlite):
 - A waiting game is cancelled and refunded when its creator leaves the page. If the tab is closed instead, the next sign-in cancels and refunds it (or pays it, if someone joined meanwhile).
 - The browser that stakes can disappear before the server confirms; in that rare case the stake can be lost or, for a refund, delayed to the next sign-in.
 - Realtime events for other players' bets are trusted for display only (validated, never counted as the viewer's money).
+- **Other players' rows carry no account ids (`0039`).** A signed-in player reads only their own rows from `chat_messages` and `round_bets`. Everybody else's messages and bets come from `public_chat()`, `public_round_bets()` and `public_current_bets()`, the same id-free functions a visitor uses, asked again when a change signal arrives. So a bet placed as "Anonymous" cannot be matched to an account, and a removed message shows nothing of what it was. The player's own bet still arrives in full and at once through Realtime, which the Crash and Double pages use to follow it. `tests/private-rows-db.test.ts` and `tests/live-watch.test.ts` cover both sides.
