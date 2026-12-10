@@ -30,6 +30,8 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Admin site build (its own page and output folder; a break here would otherwise show only at deploy time)
+        run: npm run build:admin
       - name: Browser for the page checks
         run: npx playwright install --with-deps chromium
       - name: Page checks (every page at phone and desktop width, built without a database)
