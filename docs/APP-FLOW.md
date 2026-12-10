@@ -29,7 +29,7 @@ Every page has its own address (`/crash`, `/case/starter`), so a page can be boo
 | `/responsible` and the legal pages | Policy pages (`terms`, `privacy`, `cookies`, `refunds`, `aml`, `rules`, `ethics`, `disclaimer`, `about`, `contact`) |
 | anything else | "Page not found" |
 
-The **account window** (from the account menu) has its own tabs: Account, Security, Affiliates, Options, Game History, Transactions, Verification, Responsible Play, Cloud Account.
+The **account window** (from the account menu) has its own tabs: Account, Security, Affiliates (not available yet: the tab says what is planned and offers no link or balance), Options, Game History, Transactions, Verification, Responsible Play, Cloud Account.
 
 ## First visit
 

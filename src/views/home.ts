@@ -5,6 +5,7 @@ import { riskBadge, $, $$, esc, fmt, money, icon, avatar, caseArt, itemArt, gues
 import { eyeBtn } from '../preview.js';
 import { applyUi } from '../account.js';
 import { isLive } from '../live.js';
+import { backendEnabled } from '../backend.js';
 
 // [href, icon, name, tagline, hook, css class]
 const GAMES = [
@@ -37,7 +38,9 @@ const faq = (live: boolean): string[][] => [...FAQ,
     : 'Before you play, the site shows the hash of a secret server seed. When you rotate seeds the secret is revealed, and the Fairness page recomputes every bet made with it. Without the database the seeds live in your browser, so it shows the method rather than a trusted third party.'],
   ['Are the other players and the chat real?', live
     ? 'Yes. The chat, the Crash and Double rounds, battles, coinflips, drops and bets come from real players, all with play money. Bots that fill empty battle seats are marked BOT.'
-    : 'Not right now: the site cannot reach its database, so the live drops, bets, open battles, coin rain and chat are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
+    : backendEnabled()
+      ? 'Not right now: the site cannot reach its database, so the live drops, bets and open battles are simulated demo activity, and the chat is off until it is back. Your own bets, balance and history are real inside the demo and saved in this browser.'
+      : 'No: this is the demo without a database, so the live drops, bets, open battles, coin rain and chat are simulated demo activity. Your own bets, balance and history are real inside the demo and saved in this browser.'],
 ];
 
 export function betRow(b) {
@@ -129,7 +132,7 @@ export function render(el) {
         <img src="/assets/home/community.webp" alt="" loading="lazy" decoding="async">
         <span class="eyebrow">${icon('chat')} Live chat</span>
         <h2>Join the conversation.</h2>
-        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : ' Right now the chat and the other players are simulated demo activity.'}</p>
+        <p>Say something, grab the coin rain when it drops, and click a name to ignore someone.${live ? '' : backendEnabled() ? ' Right now the chat is not available.' : ' Right now the chat and the other players are simulated demo activity.'}</p>
         <button class="btn btn-primary btn-lg" id="openChat">Open chat</button>
       </div>
     </section>`;

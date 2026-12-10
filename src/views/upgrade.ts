@@ -2,7 +2,7 @@ import { ITEMS, ITEM, RARITY, RARITY_ORDER, itemOf, itemName, CATALOGUE_TOTAL } 
 import { ensureItems, queryItems, cheapestAtLeast } from '../catalogue.js';
 import { state, debit, addItems, removeItems, round2, debitError, stakeBlockReason, handoff, on } from '../state.js';
 import { bet, upgradeChance, annotate, HOUSE, UPGRADE_MAX } from '../fair.js';
-import { pushBet, pushDrop } from '../feed.js';
+import { pushBet, pushDrop, simulating } from '../feed.js';
 import { sleep, wireAmount, $, $$, fmt, money, itemCard, toast, icon, coin, confetti, avatar, esc, itemArt } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { randomBot } from '../data.js';
@@ -16,7 +16,6 @@ function simUp() {
   const ch = upgradeChance(from.value, to.value);
   return { user: randomBot(), from, to, multi: round2(to.value / from.value), chance: ch, win: Math.random() < ch };
 }
-for (let i = 0; i < 6; i++) liveUps.push(simUp());
 const upRow = u => `<div class="lu-row ${u.win ? 'win' : 'lose'} ${u.mine ? 'mine' : ''}">${avatar(u.user, 24)}<span class="lu-user">${esc(u.user)}</span>
   <span class="lu-item" style="--rc:${RARITY[u.from.rarity].color}">${itemArt(u.from)}</span><span class="lu-arrow">→</span><span class="lu-item" style="--rc:${RARITY[u.to.rarity].color}">${itemArt(u.to)}</span>
   <span class="lu-name">${esc(u.to.weapon)} | ${esc(u.to.skin)}</span><b class="lu-mult">${fmt(u.multi)}×</b><span class="lu-res">${u.win ? 'WIN' : 'LOSS'}</span></div>`;
@@ -60,19 +59,31 @@ export function render(el) {
         <div class="contents small-grid" id="targetPick" aria-live="polite"></div>
       </div>
     </div>
-    <div class="panel"><div class="panel-head"><h2><span class="live-dot"></span> Live upgrades</h2><span class="muted small">What other players are going for</span></div><div class="lu-list" id="liveUp"></div></div>`;
+    <div class="panel"><div class="panel-head" id="liveUpHead"></div><div class="lu-list" id="liveUp"></div></div>`;
 
-  // Live upgrades feed (simulated players + your own results).
+  // The list under the game: the player's own results, and simulated players only where the site simulates activity (the demo; never next to
+  // real players, see simulating() in feed.ts). The "Upgrade king" is the biggest winning multiplier among simulated players and the player,
+  // so it exists only in the demo: with real players there is no shared list to take a king from.
   const drawLiveUp = () => {
-    const box = $('#liveUp', el); if (box) box.innerHTML = liveUps.slice(0, 8).map(upRow).join('');
-    // "Upgrade king": the biggest winning multiplier seen so far.
-    const king = liveUps.filter(u => u.win).sort((a, b) => b.multi - a.multi)[0];
+    const sim = simulating();
+    if (!sim && liveUps.some(u => !u.mine)) liveUps.splice(0, liveUps.length, ...liveUps.filter(u => u.mine));      // the site went live: made-up rows go
+    const head = $('#liveUpHead', el);
+    if (head) head.innerHTML = sim
+      ? '<h2><span class="live-dot"></span> Live upgrades</h2><span class="muted small">Demo: upgrades by simulated players, and yours</span>'
+      : '<h2>Your upgrades</h2><span class="muted small">What you went for on this visit</span>';
+    const box = $('#liveUp', el);
+    if (box) box.innerHTML = liveUps.slice(0, 8).map(upRow).join('') || '<div class="muted small">No upgrades yet. Your results show here.</div>';
+    const king = sim ? liveUps.filter(u => u.win).sort((a, b) => b.multi - a.multi)[0] : null;
     const kb = $('#upKing', el);
-    if (kb && king) kb.innerHTML = `${icon('trophy')}<span>Upgrade king</span><b>${esc(king.user)}</b><span class="k-mult">${fmt(king.multi)}×</span><span class="lu-item" style="--rc:${RARITY[king.to.rarity].color}">${itemArt(king.to)}</span>`;
+    if (kb) {
+      kb.hidden = !king;
+      kb.innerHTML = king ? `${icon('trophy')}<span>Upgrade king (demo)</span><b>${esc(king.user)}</b><span class="k-mult">${fmt(king.multi)}×</span><span class="lu-item" style="--rc:${RARITY[king.to.rarity].color}">${itemArt(king.to)}</span>` : '';
+    }
   };
   const pushLiveUp = u => { liveUps.unshift(u); liveUps.length = Math.min(liveUps.length, 20); drawLiveUp(); };
+  if (simulating() && !liveUps.some(u => !u.mine)) for (let i = 0; i < 6; i++) liveUps.push(simUp());
   drawLiveUp();
-  const liveTimer = setInterval(() => pushLiveUp(simUp()), 3800);
+  const liveTimer = setInterval(() => { if (simulating()) pushLiveUp(simUp()); }, 3800);
   let tq = '', tType = '', tRar = '', tMax = Infinity;
   // The price slider runs from 1 to 100,000 coins on a log scale; the far right means no limit. (Idea from SkinRave's upgrader.)
   const priceOf = (v: number): number => (v >= 100 ? Infinity : Math.round(10 ** (v / 20) * 100) / 100);

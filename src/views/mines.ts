@@ -1,6 +1,6 @@
 import { state, debit, credit, round2, debitError } from '../state.js';
 import { bet, minePositions, minesMultiplier, annotate } from '../fair.js';
-import { pushBet } from '../feed.js';
+import { pushBet, simulating } from '../feed.js';
 import { $, $$, fmt, money, icon, coin, toast, avatar, esc } from '../ui.js';
 import { randomBot } from '../data.js';
 import { sfx } from '../sfx.js';
@@ -26,7 +26,8 @@ const CRATER = `<svg class="crater-svg" viewBox="0 0 48 48" aria-hidden="true"><
 
 const FLIP_MS = 300, QUICK_MS = 240;
 
-// Live games feed: recent boards (bots + yours) shown as mini grids, like the reference sites.
+// Recent boards shown as mini grids, like the reference sites: the player's own, and simulated players only where the site simulates activity
+// (the demo; never next to real players, see simulating() in feed.ts).
 const liveGames = [];
 function simGame() {
   const sizes = [16, 25, 25, 25, 36];
@@ -43,7 +44,6 @@ function simGame() {
   const multi = lost ? 0 : minesMultiplier(mines, revealed.size, N);
   return { user: randomBot(), N, bombs, revealed, hit, amount, multi, at: Date.now() };
 }
-for (let i = 0; i < 6; i++) liveGames.push(simGame());
 const miniBoard = g => {
   const cols = Math.sqrt(g.N);
   return `<div class="mini-board" style="--cols:${cols}">${Array.from({ length: g.N }, (_, i) => `<i class="${i === g.hit ? 'b' : g.revealed.has(i) ? 'g' : g.bombs.has(i) ? 'x' : ''}"></i>`).join('')}</div>`;
@@ -75,11 +75,21 @@ export function render(el) {
         <div class="board-banner" id="banner"></div>
       </div>
     </div>
-    <div class="panel"><div class="panel-head"><h2><span class="live-dot"></span> Live games</h2><span class="muted small">Recent boards from other players and you</span></div><div class="lg-grid" id="liveGames"></div></div>`;
-  const drawLive = () => { const box = $('#liveGames', el); if (box) box.innerHTML = liveGames.slice(0, 8).map(gameCard).join(''); };
+    <div class="panel"><div class="panel-head" id="liveGamesHead"></div><div class="lg-grid" id="liveGames"></div></div>`;
+  const drawLive = () => {
+    const sim = simulating();
+    if (!sim && liveGames.some(g => !g.mine)) liveGames.splice(0, liveGames.length, ...liveGames.filter(g => g.mine));      // the site went live: made-up boards go
+    const head = $('#liveGamesHead', el);
+    if (head) head.innerHTML = sim
+      ? '<h2><span class="live-dot"></span> Live games</h2><span class="muted small">Demo: boards from simulated players, and yours</span>'
+      : '<h2>Your games</h2><span class="muted small">The boards you finished on this visit</span>';
+    const box = $('#liveGames', el);
+    if (box) box.innerHTML = liveGames.slice(0, 8).map(gameCard).join('') || '<div class="muted small">No games yet. Finish one and its board shows here.</div>';
+  };
   const pushLive = g => { liveGames.unshift(g); liveGames.length = Math.min(liveGames.length, 16); drawLive(); };
+  if (simulating() && !liveGames.some(g => !g.mine)) for (let i = 0; i < 6; i++) liveGames.push(simGame());
   drawLive();
-  const liveTimer = setInterval(() => pushLive(simGame()), 4500);
+  const liveTimer = setInterval(() => { if (simulating()) pushLive(simGame()); }, 4500);
 
   const amt = $('#amt', el), act = $('#act', el), wrap = $('#boardWrap', el), board = $('#board', el);
   let tiles = [];

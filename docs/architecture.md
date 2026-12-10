@@ -95,7 +95,7 @@ supabase/
   migrations/0020_rate_limits.sql   chat and promo-code rate limits
   migrations/0019_admin_wallet.sql   the admin Wallets page: totals, search, wallet overview, ledger and bets viewers, the audited coin adjustment; see admin-site.md
   functions/steam-login      Steam OpenID sign-in
-  functions/close-login      finishes account deletion
+  functions/close-login      finishes account deletion (scrambles the e-mail, removes the sign-in's metadata, bans the login)
   functions/_shared          Steam OpenID verification and name/avatar parsing (unit-tested)
 tests/               fairness, SQL (PGlite, every migration), the wallet and every game, the catalogue, the operator alerts, RNG, KYC, AML, accounts, sign-up, Steam, avatar, state, legal pages, the reel
 public/assets/       case pictures (cases/<case id>.webp) and the home page pictures (home/)
@@ -143,7 +143,7 @@ With a database, a visitor who is not signed in sees the same live site as a pla
 
 A visitor never reads a table that holds account ids. `live.ts` and `rounds.ts` switch to the `public_*` functions (`public_chat`, `public_lobbies`, `public_live_battle`, `public_round_bets`, `public_current_bets`), which return names only: bets carry no `user_id`, battle seats no `uid`, a coinflip's winner is told as `creator` or `joiner`. Realtime feeds on those tables are replaced by `pollChanges()`, which asks again every few seconds (chat 3 s, bets 1.5 s, lobbies 2.5 s; nothing while the tab is hidden) and reports what is new or changed. The round table itself has no personal data, so visitors read it and its realtime feed directly; `watch_round()` moves a round on for them like `advance_round()` does for players. On the shared channel a visitor listens without being counted as online. Acting still needs an account: the gates above are unchanged.
 
-Without a database, or with one that has not run `0033`, the visitor's probe fails and the site stays simulated (bot chat, local rounds); the chat shows "Connecting to the live chat…" for up to 6 seconds before it falls back.
+Without a database the site is the browser-only demo: bot chat, local rounds, simulated players, each marked as simulated. With a database that cannot be reached (or one that has not run `0033`, for a visitor) the probe fails; the chat shows "Connecting to the live chat…" for up to 6 seconds and then says that it is not available. It never shows the simulated room on a site that has a database.
 
 **Signed-in players and other players' rows (0039).** The chat and the round bets are read by everyone through `public_chat`, `public_round_bets` and `public_current_bets`; the two tables show a signed-in player only their own rows. `rounds.ts` adds the player's own bets in full from the table and from Realtime (row-level security lets through exactly those) and ignores the id-free copies of them. Lobbies (`live_battles`, `live_coinflips`) are still read from their tables by signed-in players.
 

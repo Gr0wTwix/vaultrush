@@ -220,3 +220,27 @@ describe('the battle header', () => {
     expect(speed.classList.contains('has-tip')).toBe(false);
   });
 });
+
+describe('nothing made up on the battle page', () => {
+  it('the header counts the players seated (it used to call the same number "watching")', async () => {
+    srv.s.rows.push(battle({ seats: [seat('friend-uid', 'Nova'), null] }));
+    await mount(); await drawn();
+    const pill = el.querySelector('.bt-tools .seated')!;
+    expect(pill.textContent!.replace(/\s+/g, ' ').trim()).toBe('1/2 players seated');
+    expect(el.querySelector('.bt-tools')!.innerHTML).not.toMatch(/Watching/i);
+    srv.s.rows[0].seats = [seat('friend-uid', 'Nova'), seat('other-uid', 'Quill')]; srv.s.rows[0].player_ids = ['friend-uid', 'other-uid'];
+    srv.emit(srv.s.rows[0]); await run(200);
+    expect(el.querySelector('.bt-tools .seated')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('2/2 players seated');
+  });
+  it('the countdown shows the hash of the battle\'s seed, not an invented block number', async () => {
+    srv.s.rows.push(battle({ creator: 'me-uid', seats: [seat('me-uid', 'Mirage'), seat('friend-uid', 'Nova')], player_ids: ['me-uid', 'friend-uid'], status: 'running', speed: 'normal', server_hash: 'c0ffee1234567890abcdef' }));
+    srv.s.seeds[BID] = SEED; state.balance = 100 - COST;
+    await mount(); await drawn();
+    let seen = '';
+    for (let i = 0; i < 80 && !seen; i++) { await vi.advanceTimersByTimeAsync(50); await realTick(); seen = el.querySelector('.countdown-ov')?.textContent ?? ''; }
+    expect(seen).toMatch(/Battle starts/);
+    expect(seen).toContain('c0ffee123456');
+    expect(seen).not.toMatch(/block/i);
+    expect(seen).not.toContain('#');
+  });
+});
