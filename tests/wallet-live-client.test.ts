@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const srv = vi.hoisted(() => {
-  const s = { flips: [] as any[], battles: [] as any[], seeds: {} as Record<string, string>, watchers: new Set<(ev: string, r: any) => void>(), bwatchers: new Set<(ev: string, r: any) => void>(), next: 100, balance: 100, cost: 0, pay: 0 };
+  const s = { flips: [] as any[], battles: [] as any[], seeds: {} as Record<string, string>, watchers: new Set<(ev: string, r: any) => void>(), bwatchers: new Set<(ev: string, r: any) => void>(), next: 100, balance: 100, cost: 0, pay: 0, draws: [] as Promise<unknown>[] };
   return { s };
 });
 
@@ -50,6 +50,12 @@ vi.mock('../src/live.js', async importOriginal => {
   };
 });
 
+// The battle's result is hashed by the real WebCrypto, on another thread: fake time does not wait for it. Every draw is kept here so that drawn() can.
+vi.mock('../src/fair.js', async importOriginal => {
+  const real = await importOriginal<typeof import('../src/fair.js')>();
+  return { ...real, floatsFor: (...a: Parameters<typeof real.floatsFor>) => { const p = real.floatsFor(...a); srv.s.draws.push(p); return p; } };
+});
+
 import { CASES, CASE, entryForTicket, ticketOf } from '../src/data.js';
 import { decide, shareOf } from '../src/battle-math.js';
 import { floatsFor } from '../src/fair.js';
@@ -60,6 +66,8 @@ import { render as renderCoinflip } from '../src/views/coinflip.js';
 import { renderBattle } from '../src/views/battles.js';
 
 const settle = async (ms = 12_000): Promise<void> => { await vi.advanceTimersByTimeAsync(ms); };
+/** Wait (in real time) until the page has the result it asked for. Without this a busy machine runs out of fake time before the hash is back. */
+const drawn = async (): Promise<void> => { expect(srv.s.draws.length).toBeGreaterThan(0); await Promise.all(srv.s.draws); };
 let el: HTMLElement, leave: (() => void) | undefined;
 const cfPayout = (a: number): number => Math.floor((Math.round(a * 100) * 194) / 100 + 0.5) / 100;
 const spin = (): HTMLElement => el.querySelector('.cf-make.bolt') as HTMLElement;
@@ -67,7 +75,7 @@ const spin = (): HTMLElement => el.querySelector('.cf-make.bolt') as HTMLElement
 beforeEach(() => {
   vi.useFakeTimers();
   document.body.innerHTML = '<div id="toasts"></div>';
-  srv.s.flips.length = 0; srv.s.battles.length = 0; srv.s.watchers.clear(); srv.s.bwatchers.clear(); srv.s.seeds = {}; srv.s.next = 100; srv.s.balance = 100;
+  srv.s.flips.length = 0; srv.s.battles.length = 0; srv.s.watchers.clear(); srv.s.bwatchers.clear(); srv.s.seeds = {}; srv.s.next = 100; srv.s.balance = 100; srv.s.draws.length = 0;
   stopWallet(); resetAccount(); confirmAge(state.rg); state.liveSettled = []; state.speed = 'turbo';
   setServerWallet(true); listenWallet(); applyBalance(100);
 });
@@ -142,9 +150,9 @@ describe('live Battles with the server wallet', () => {
   it('taking the last seat: the stake shows at once, a win only when the reels have stopped', async () => {
     srv.s.battles.push(battle()); srv.s.seeds[BID] = SEED;
     const oc = await outcome(), iWon = oc.winners.includes(1), share = iWon ? shareOf(oc.pot, oc.winners.length) : 0;
-    Object.assign(srv.s, { cost: COST, pay: share });
+    Object.assign(srv.s, { cost: COST, pay: share }); srv.s.draws.length = 0;         // from here on: the page's own draw
     await mountBattle();
-    (el.querySelector('.join-seat') as HTMLElement).click(); await vi.advanceTimersByTimeAsync(100);
+    (el.querySelector('.join-seat') as HTMLElement).click(); await vi.advanceTimersByTimeAsync(100); await drawn();
     expect(state.balance).toBeCloseTo(100 - COST, 2);                             // the stake only: a win is not shown while the battle plays
     for (let i = 0; i < 300 && state.liveSettled.length === 0; i++) await vi.advanceTimersByTimeAsync(500);
     expect(state.liveSettled).toContain(`b:${BID}`);
@@ -153,7 +161,8 @@ describe('live Battles with the server wallet', () => {
 
   it('never credits anything itself: the same page, a battle I only watch', async () => {
     srv.s.battles.push({ ...battle(), seats: [seat('friend-uid', 'Nova'), seat('other-uid', 'Vexx')], player_ids: ['friend-uid', 'other-uid'], status: 'running' }); srv.s.seeds[BID] = SEED;
-    await mountBattle(); await settle(60_000);
+    await mountBattle(); await drawn(); await settle(60_000);
+    expect(el.querySelector('.battle-stage')).not.toBeNull();                     // the battle really was on the page
     expect(state.balance).toBe(100); expect(state.liveSettled).toEqual([]);
   });
 });
