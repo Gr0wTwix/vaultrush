@@ -18,7 +18,7 @@ It is for **play money**. No deposits or withdrawals exist. The design keeps rea
 | **Crash and Double** | Stake at the bet, cash-outs paid at once (server clock), auto cash-outs and winning lanes paid when the round ends. A Crash bet with an automatic cash-out never leaves above it: once the multiplier has reached it, a cash-out pays the automatic multiplier on the whole bet (since `0038`). |
 | **Rewards** | The free-coins faucet (25 every 10 minutes), rakeback (0.4% instant, 0.3% daily, 0.3% weekly of every stake), the login calendar, promo codes (table `promo_codes`), the welcome / daily / level crates, and the daily race prize for yesterday's top 10. The amounts are the starting values: since `0023` they are reward settings the owner changes on the admin site's Rewards page. |
 | **Selling** | Items sell for their catalogue value; the database checks they are yours and not sold already. |
-| **History and race** | Every finished game writes a row to `bets` (amount, payout, result), so the account history, the XP and the daily race all come from one place. |
+| **History and race** | Every finished game writes a row to `bets` (amount, payout, result), so the account history, the XP, the daily race and the weekly race board (`0040`) all come from one place. A stake that is refunded never becomes a row there, so it counts in neither race. |
 
 Leaving never traps coins: cancelling a coinflip, leaving a battle that has not started (the creator cancels it for everyone), cancelling a crash bet before the round, and cancelling a mines game before the first tile all refund the stake. A lobby left waiting for 30 minutes (the admin site's Game settings can change this since `0025`) is closed and refunded.
 
