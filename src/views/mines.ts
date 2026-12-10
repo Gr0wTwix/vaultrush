@@ -64,7 +64,7 @@ export function render(el) {
     <div class="page-head"><h1>${icon('mines')} Mines</h1><p class="muted">Reveal gems and cash out whenever you like. Hit a bomb and you lose the bet.</p></div>
     <div class="mines-layout">
       <div class="panel controls">
-        <div class="field"><label>Bet amount</label><div class="amount"><span class="amount-coin">${coin()}</span><input id="amt" type="number" min="0.1" step="0.1" value="1"><button data-a="half">½</button><button data-a="double">2×</button></div></div>
+        <div class="field"><label for="amt">Bet amount</label><div class="amount"><span class="amount-coin">${coin()}</span><input id="amt" type="number" min="0.1" step="0.1" value="1"><button data-a="half">½</button><button data-a="double">2×</button></div></div>
         <div class="field"><label>Grid</label><div class="seg wrap" id="grid">${[16, 25, 36, 49, 64].map(n => `<button data-g="${n}" class="${n === 25 ? 'active' : ''}">${Math.sqrt(n)}×${Math.sqrt(n)}</button>`).join('')}</div></div>
         <div class="field"><label for="mcI">Mines</label><div class="amount"><input id="mcI" type="number" min="1" max="24" value="3"><span id="mc">${[1, 3, 5, 10].map(n => `<button data-n="${n}">${n}</button>`).join('')}</span></div></div>
         <div class="mines-stats"><div><span class="muted small">Next tile</span><b id="next">–</b></div><div><span class="muted small">Current</span><b id="cur">–</b></div></div>

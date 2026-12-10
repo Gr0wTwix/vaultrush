@@ -46,6 +46,7 @@ describe('on a phone', () => {
     expect(inBar(el, '#amt')).toBe(true); expect(inBar(el, '#act')).toBe(true);
     expect(once('#amt') && once('#act')).toBe(true);
     expect(inBar(el, '#rand')).toBe(false);
+    expect(el.querySelector('.betbar label[for="amt"]')!.textContent).toBe('Bet amount');      // the field keeps its name for screen readers (the label is only hidden from the eye)
   });
   it('Double: the stake, 1/2 2x Max and the four lane buttons', async () => {
     const el = await open(async () => (await import('../src/views/double.js')).render);

@@ -8,7 +8,7 @@ How Vaultrush is tested, how to add tests, and what to check by hand before a re
 |---|---|
 | `npm run typecheck` | TypeScript, loose config for the whole app and strict config for the game core |
 | `npm test` | Every unit and database test (about 1,250 in 95 files), usually under a minute |
-| `npm run test:e2e` | Page checks in a real browser (Playwright, Chromium): every page at phone (375 px) and desktop (1440 px) width must fit the screen, log no errors and not jump while it loads (layout shift under 0.1); the build's files must come from `/immutable/` and no source map may be published. Builds its own copy without a database into `dist-e2e/` |
+| `npm run test:e2e` | Page checks in a real browser (Playwright, Chromium): every page at phone (375 px) and desktop (1440 px) width must fit the screen, log no errors and not jump while it loads (layout shift under 0.1); the build's files must come from `/immutable/` and no source map may be published; on a phone each game's bet bar must sit above the bottom menu, inside the screen, and rest above the footer at the end of the page. Builds its own copy without a database into `dist-e2e/` |
 | `npx vitest run tests/<file>.test.ts` | One file |
 | `npm run build` and `npm run build:admin` | The production builds (each also type-checks) |
 

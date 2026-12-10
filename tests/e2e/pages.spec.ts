@@ -114,3 +114,60 @@ test.describe('build files', () => {
     expect((map.headers()['content-type'] ?? '')).not.toMatch(/json/);
   });
 });
+
+// The phone bet bar (src/betbar.ts): a game's own stake field and main button, moved into a bar that stays just above the bottom menu.
+// Checked at three phone widths: the main button is inside the screen and above the menu, it is big enough for a thumb, nothing sticks out
+// sideways, there is one of it (the game's own, not a copy), and at the end of the page the bar rests above the footer instead of covering it.
+test.describe('the phone bet bar', () => {
+  const DOCKED: Record<string, string> = { '/crash': '#actBtn', '/double': '[data-bet="green"]', '/plinko': '#drop', '/mines': '#act', '/upgrade': '#upBtn', '/case/starter': '#openBtn', '/battles/create': '#createBtn' };
+  for (const [width, height] of [[360, 780], [390, 844], [430, 932]] as const) {
+    test.describe(`${width} px wide`, () => {
+      test.use({ viewport: { width, height }, hasTouch: true });
+      for (const [path, main] of Object.entries(DOCKED)) {
+        test(`${path}: the main button is in reach, and the end of the page stays free`, async ({ page }) => {
+          await watchShifts(page);
+          await page.goto(path);
+          await page.locator('#view > *').first().waitFor();
+          await expect(page.locator(`.betbar ${main}`)).toBeVisible();
+          await page.locator('#footer > *').first().waitFor();
+          const at = await page.evaluate(sel => {
+            const b = document.querySelector(`.betbar ${sel}`)!.getBoundingClientRect(), nav = document.querySelector('#sidebar')!.getBoundingClientRect();
+            return { top: b.top, bottom: b.bottom, height: b.height, navTop: nav.top, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, copies: document.querySelectorAll(sel).length };
+          }, main);
+          expect(at.top).toBeGreaterThanOrEqual(0);
+          expect(at.bottom).toBeLessThanOrEqual(at.navTop + 1);
+          expect(at.height).toBeGreaterThanOrEqual(44);
+          expect(at.sideways).toBe(0);
+          expect(at.copies).toBe(1);
+          await page.waitForTimeout(500);
+          expect(await layoutShift(page), 'layout shift while loading, with the bar in place').toBeLessThan(0.1);
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          await page.waitForTimeout(250);
+          const end = await page.evaluate(() => {
+            const bar = document.querySelector('.betbar')!.getBoundingClientRect(), foot = document.querySelector('#footer')!, nav = document.querySelector('#sidebar')!.getBoundingClientRect();
+            return { barBottom: bar.bottom, footTop: foot.getBoundingClientRect().top, lastBottom: foot.lastElementChild!.getBoundingClientRect().bottom, navTop: nav.top };
+          });
+          expect(end.barBottom).toBeLessThanOrEqual(end.footTop + 1);              // the bar has come to rest above the footer
+          expect(end.lastBottom).toBeLessThanOrEqual(end.navTop + 1);               // and the footer's last line is readable above the menu
+        });
+      }
+      test('Coinflip and the battle lobby have no bar: their controls are at the top of the page', async ({ page }) => {
+        for (const [path, sel] of [['/coinflip', '.cf-make'], ['/battles', '#goCreate']] as const) {
+          await page.goto(path);
+          await page.locator('#view > *').first().waitFor();
+          await expect(page.locator('.betbar')).toHaveCount(0);
+          const box = await page.locator(sel).first().boundingBox();
+          expect(box!.y + box!.height).toBeLessThan(height - 62);
+        }
+      });
+    });
+  }
+  test('a wide screen has no bar and the controls stay in their panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/crash');
+    await page.locator('#view > *').first().waitFor();
+    await expect(page.locator('.betbar')).toHaveCount(0);
+    await expect(page.locator('.panel.controls #actBtn')).toBeVisible();
+    await expect(page.locator('.panel.controls #amt')).toBeVisible();
+  });
+});

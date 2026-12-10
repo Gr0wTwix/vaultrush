@@ -53,6 +53,7 @@ src/
   splash.ts         removes the loading screen (drawn by index.html itself) once the first page is drawn, after at least 0.9 s
   art.ts            an item's picture (Valve's image address; a grey tile when it is missing)
   ui.ts             shared UI helpers: money, item cards, case pictures, the reel, dialogs
+  betbar.ts         the phone bet bar: moves a game's own stake field and main button into a bar that stays above the bottom menu
   views/            one module per page (home, cases, battles, crash, double, ...); every page except Home is its own file, loaded when first opened
   css/              app.css plus one file per area; compliance.css holds auth, limits, KYC, overview
 supabase/
@@ -77,6 +78,7 @@ supabase/
   migrations/0037_vaultrush_spins.sql  the VaultRush Spins option of a live battle (on by default)
   migrations/0038_money_rule_fixes.sql  five money rules closed: seed rotation during Mines, the Crash automatic cash-out, refunds that kept rewards, item-only upgrades and place_bet past the gate
   migrations/0039_private_rows.sql  a player reads only their own chat_messages and round_bets rows; everyone else's come from the id-free public_* functions
+  migrations/0040_weekly_race.sql  the weekly race board: weekly_race() for players and visitors, names only, no prizes
   migrations/0035_social.sql  player cards, rare drops announced in the chat, battles shared to the chat, privacy settings on the server
   migrations/0034_boot_and_signals.sql  boot_public(): the six start-up answers in one call; empty change signals on the private topic 'public-signals' for visitors
   migrations/0033_public_live.sql  visitors who are not signed in watch the real rounds, chat and lobbies (read-only, no account ids)
@@ -162,6 +164,7 @@ With the server wallet on, every stake passes `wallet_gate()` in the database (a
 
 - **A new game or action:** take the wager with `debit()` (it applies every gate), pay out with `credit()`, log bonuses with `grant()`. Put `data-needs-auth="bet"` (or another kind) on its button.
 - **A new stored setting:** add it to `newGameState()` and `GameState` (`types.ts`). `load()` merges saved data over the defaults, so old saves keep working.
+- **A game's controls on a phone:** call `dockBetBar(el, [stakeField, mainButton])` from the view and call what it returns when the view is left. The elements themselves are moved (never copied), so the game keeps one stake and one button; the bar is sticky above the bottom menu, rests above the footer at the end of the page, and rises above the on-screen keyboard. Coinflip and the battle lobby do not use it: their controls are at the top of the page already.
 - **A new page:** add a module under `views/` and a route to `ROUTES` in `app.ts` whose loader imports it (`() => import('./views/x.js').then(m => m.render)`), so the page is its own file. A newer navigation wins over a page still loading; if a page file is missing after a deploy, the router reloads once. Do not import a page module from shared code (that pulls it into the main file): move what is shared out, as `pot.ts` and `LEVEL_CASES` in `data.ts` were. Note the Race page route is `/leaderboard`.
 - **Page addresses:** pages have real paths (`/crash`, `/case/<id>`). Link with a plain `<a href="/crash">`: one click listener in `app.ts` turns same-site links into in-page moves (it leaves alone links another handler cancelled, such as the sign-in guards, new-tab and modifier clicks, and `#` links). From code, use `go('/crash')` from `nav.ts`. Files are referenced from the site root (`/assets/…`, `/brand/…`), and the build uses base `/`. On Vercel, `vercel.json` sends every address without a file extension to `index.html`, so a missing file still answers 404. Old `#/x` links are forwarded to `/x` at start-up and when clicked. Sign-in and e-mail links always return to the site root. Each page sets the tab title (`titleFor()`). The admin site keeps `#/` addresses (it is private and not indexed).
 
