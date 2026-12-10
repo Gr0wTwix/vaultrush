@@ -1,5 +1,5 @@
 // Step E part 2 of the admin plan (migration 0024): the Events page with races, coin rain and giveaways. The database checks, pays and logs.
-import type { AdminGiveaway, AdminRace, AdminRain } from './api.js';
+import type { AdminGiveaway, AdminRace, AdminRain, WeeklyRaceView } from './api.js';
 import { errorText } from './api.js';
 import { $, $$, coins, esc, reasonDialog, when } from './dom.js';
 import type { Page, PageCtx } from './pages.js';
@@ -23,7 +23,7 @@ const events: Page = {
     const body = (): HTMLElement => $('#evBody', el);
 
     const showRaces = async (): Promise<void> => {
-      const list: AdminRace[] = await c.api.races();
+      const [list, week] = await Promise.all([c.api.races(), c.api.weeklyRace()]) as [AdminRace[], WeeklyRaceView | null];
       body().innerHTML = `<section class="block"><h2>New race</h2><p class="muted small">Players climb the board by the coins they wager in the chosen games between the start and the end. When it has ended, press <b>Pay prizes</b>. The daily race keeps running on its own (its prizes are on the Rewards page).</p>
         <form id="rNew"><div class="row wrap"><label for="rName">Name</label><input id="rName" maxlength="40" placeholder="Weekend Plinko sprint" style="max-width:240px">
           <label for="rStart">Starts</label><input id="rStart" type="datetime-local" style="max-width:210px"><label for="rEnd">Ends</label><input id="rEnd" type="datetime-local" style="max-width:210px"></div>
@@ -35,7 +35,11 @@ const events: Page = {
           <td class="muted small">${esc(when(r.starts_at))}<br>to ${esc(when(r.ends_at))}</td><td>${coins(r.pool)}<br><span class="muted small">${r.prizes.length} place${r.prizes.length === 1 ? '' : 's'}</span></td>
           <td class="small">${(r.state === 'paid' ? r.payouts.map(p => `#${p.rank} ${esc(p.name)} ${coins(p.prize)}`) : r.top.slice(0, 3).map(t => `#${t.rank} ${esc(t.name)} (${coins(t.wagered)})`)).join('<br>') || '<span class="muted">nobody yet</span>'}</td>
           <td>${pill(r.state)}</td>
-          <td class="nowrap">${r.state === 'ended' ? `<button class="btn primary" data-pay ${lockIf(c, 'races.manage')}>Pay prizes…</button> ` : ''}${['upcoming', 'running', 'ended'].includes(r.state) ? `<button class="btn ghost" data-cancel ${lockIf(c, 'races.manage')}>Cancel…</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races yet.</td></tr>'}</tbody></table></div>`;
+          <td class="nowrap">${r.state === 'ended' ? `<button class="btn primary" data-pay ${lockIf(c, 'races.manage')}>Pay prizes…</button> ` : ''}${['upcoming', 'running', 'ended'].includes(r.state) ? `<button class="btn ghost" data-cancel ${lockIf(c, 'races.manage')}>Cancel…</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No races yet.</td></tr>'}</tbody></table></div>
+        <section class="block" id="weekRace"><h2>Weekly race</h2><p class="muted small">Runs by itself, like the daily race: from Monday 00:00 UTC to the next Monday, every finished game counts with its stake. It has no prizes set and nothing to manage here; this is the board players and visitors see, names included ("Anonymous" for a player in Anonymous mode).</p>
+          ${week ? `<p class="small">This week: ${esc(when(week.starts_at))} to ${esc(when(week.ends_at))} · ${week.players} player${week.players === 1 ? '' : 's'} on the board</p>
+            <div class="tablewrap"><table class="grid"><thead><tr><th>#</th><th>Player</th><th>Wagered</th></tr></thead><tbody>${week.top.slice(0, 10).map(t => `<tr><td>${t.rank}</td><td>${esc(t.name)}</td><td>${coins(t.wagered)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nobody has played yet this week.</td></tr>'}</tbody></table></div>`
+            : '<p class="muted">Not available: this database has no weekly race yet (migration 0040).</p>'}</section>`;
       $<HTMLFormElement>('#rNew', el).onsubmit = async e => {
         e.preventDefault();
         const name = $<HTMLInputElement>('#rName', el).value.trim(), starts = isoOf($<HTMLInputElement>('#rStart', el).value) ?? new Date().toISOString(), ends = isoOf($<HTMLInputElement>('#rEnd', el).value);

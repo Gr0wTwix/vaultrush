@@ -975,3 +975,8 @@ img.item-art { object-fit: contain; display: block; margin: 0 auto; filter: drop
 .slot.filled.vr { box-shadow: 0 0 0 1px var(--accent), 0 0 18px -4px var(--accent); }
 .slot.filled.vr::after { content: '⚡'; position: absolute; top: 4px; right: 6px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .vr-lightning, .vr-sparks { display: none; } }
+/* the race page: the Daily / Weekly switch next to the title, and the week's dates */
+.race-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.race-tabs button { min-height: 44px; min-width: 84px; }
+.race-rules { margin: 0; }
+.race-week { font: 800 22px var(--display); }

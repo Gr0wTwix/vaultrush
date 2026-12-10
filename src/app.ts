@@ -236,7 +236,7 @@ let shownPath = '';                                                     // the a
 const SITE_TITLE = 'Vaultrush — Play-money skin games';
 const PAGE_TITLES: Record<string, string> = {
   cases: 'Cases', battles: 'Case battles', battle: 'Case battle', upgrade: 'Upgrade', crash: 'Crash', double: 'Double', plinko: 'Plinko', mines: 'Mines',
-  coinflip: 'Coinflip', rewards: 'Rewards', leaderboard: 'Daily race', fair: 'Provably fair', rng: 'RNG lab', responsible: 'Responsible play',
+  coinflip: 'Coinflip', rewards: 'Rewards', leaderboard: 'Race', fair: 'Provably fair', rng: 'RNG lab', responsible: 'Responsible play',
   inventory: 'Inventory', terms: 'Terms of Service', privacy: 'Privacy Policy', cookies: 'Cookie policy', refunds: 'Refund policy', aml: 'AML policy',
   rules: 'House rules', ethics: 'Ethics', disclaimer: 'Disclaimer', about: 'About us', contact: 'Contact us',
 };

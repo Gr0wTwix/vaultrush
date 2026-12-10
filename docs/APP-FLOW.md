@@ -23,7 +23,7 @@ Every page has its own address (`/crash`, `/case/starter`), so a page can be boo
 | `/upgrade` | Upgrade: stake items or coins, pick a target, chance, Auto |
 | `/crash`, `/double`, `/plinko`, `/mines`, `/coinflip` | The other games |
 | `/inventory` | Items held, sell one or all |
-| `/rewards`, `/leaderboard` | Free crates, rakeback, calendar, promo codes; the daily race |
+| `/rewards`, `/leaderboard` | Free crates, rakeback, calendar, promo codes; the race page with a Daily / Weekly switch (the daily race with its prizes, the weekly board for the standings) |
 | `/profile` | Player profile and statistics |
 | `/fair`, `/rng` | Provably fair verifier; the RNG lab |
 | `/responsible` and the legal pages | Policy pages (`terms`, `privacy`, `cookies`, `refunds`, `aml`, `rules`, `ethics`, `disclaimer`, `about`, `contact`) |

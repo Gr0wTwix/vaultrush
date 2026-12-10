@@ -96,6 +96,7 @@ export interface Promo { code: string; amount: number; max_uses: number | null; 
 export interface AnnouncementRow { id: number; kind: 'banner' | 'popup'; style: 'info' | 'warn' | 'win'; body: string; starts_at: string; ends_at: string | null; ended_at: string | null; by: string | null; state: 'showing' | 'scheduled' | 'ended' }
 
 /** Step E part 2 (migration 0024): races, coin rain, giveaways. */
+export interface WeeklyRaceView { starts_at: string; ends_at: string; players: number; prizes: number[]; top: { rank: number; name: string; wagered: number }[] }
 export interface AdminRace { id: number; name: string; starts_at: string; ends_at: string; prizes: number[]; games: string[]; state: 'upcoming' | 'running' | 'ended' | 'paid' | 'cancelled'; pool: number;
   top: { rank: number; name: string; wagered: number; prize: number }[]; paid_at: string | null; by: string | null; payouts: { rank: number; name: string; prize: number }[] }
 export interface AdminRain { id: number; pot: number; min_level: number; starts_at: string; ends_at: string; settled_at: string | null; cancelled_at: string | null; share: number | null; joiners: number; by: string | null }
@@ -277,6 +278,8 @@ export interface AdminApi {
   announce(a: { kind: 'banner' | 'popup'; style: 'info' | 'warn' | 'win'; body: string; starts_at: string | null; ends_at: string | null }, reason: string): Promise<void>;
   endAnnouncement(id: number, reason: string): Promise<void>;
   races(): Promise<AdminRace[]>;
+  /** This week's race board as every visitor may read it (0040): names only. Null when the database has no weekly race yet. */
+  weeklyRace(): Promise<WeeklyRaceView | null>;
   saveRace(r: { id: number | null; name: string; starts_at: string; ends_at: string; prizes: number[]; games: string[] }, reason: string): Promise<void>;
   payRace(id: number, reason: string): Promise<{ winners: number; paid: number }>;
   cancelRace(id: number, reason: string): Promise<void>;
@@ -408,6 +411,7 @@ export const realApi: AdminApi = {
   announce: async (a, reason) => { await call('admin_announce', { p_kind: a.kind, p_style: a.style, p_body: a.body, p_starts_at: a.starts_at, p_ends_at: a.ends_at, p_reason: reason }); },
   endAnnouncement: async (id, reason) => { await call('admin_announce_end', { p_id: id, p_reason: reason }); },
   races: () => call<AdminRace[]>('admin_races'),
+  weeklyRace: () => call<WeeklyRaceView>('weekly_race').then(r => (r && Array.isArray(r.top) ? r : null)).catch(() => null),
   saveRace: async (r, reason) => { await call('admin_race_save', { p_id: r.id, p_name: r.name, p_starts: r.starts_at, p_ends: r.ends_at, p_prizes: r.prizes, p_games: r.games, p_reason: reason }); },
   payRace: (id, reason) => call('admin_race_pay', { p_id: id, p_reason: reason }),
   cancelRace: async (id, reason) => { await call('admin_race_cancel', { p_id: id, p_reason: reason }); },

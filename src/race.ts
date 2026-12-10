@@ -56,3 +56,44 @@ export function settlePastRace(): 0 | { prize: number; rank: number } {
   save();
   return 0;
 }
+
+// ---- the weekly race (database: migration 0040) -----------------------------------------------------------------------------------
+// The week runs from Monday 00:00 UTC to the next Monday 00:00 UTC, the same edges as week_start() in the database.
+export const WEEK = 7 * DAY;
+export interface WeekRow { rank: number; name: string; wagered: number; me?: boolean }
+export interface WeeklyBoard {
+  startsAt: number; endsAt: number; top: WeekRow[]; me: { rank: number; wagered: number } | null; players: number; last: WeekRow[];
+  prizes: number[];                 // empty until weekly prizes are decided
+  simulated: boolean;               // true only for the browser-only demo, whose other players are made up
+}
+/** Monday 00:00 UTC of the week that holds `now`. */
+export function weekStart(now: number = Date.now()): number {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+}
+export const msToWeekEnd = (now: number = Date.now()): number => weekStart(now) + WEEK - now;
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayName = (t: number): string => { const d = new Date(t); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+/** "Mon 7 Dec to Sun 13 Dec": the week's first and last day (UTC). */
+export const weekLabel = (start: number): string => `${dayName(start)} to ${dayName(start + 6 * DAY)}`;
+
+/** One week of the demo: the simulated rivals' days added up (finished days in full, today as far as it has run), plus what this browser staked. */
+function demoRows(start: number, now: number): WeekRow[] {
+  const total = new Map<string, number>();
+  let mine = 0;
+  for (let t = start; t < start + WEEK && t <= now; t += DAY) {
+    const key = todayKey(t), progress = Math.min(1, Math.max(0, (now - t) / DAY));
+    for (const r of rivals(key, progress)) total.set(r.name, Math.round(((total.get(r.name) ?? 0) + r.wagered) * 100) / 100);
+    mine += state.rg.days[key]?.staked ?? 0;
+  }
+  const list: WeekRow[] = [...total].map(([name, wagered]) => ({ rank: 0, name, wagered }));
+  if (isAuthed()) list.push({ rank: 0, name: state.name, wagered: Math.round(mine * 100) / 100, me: true });
+  list.sort((a, b) => b.wagered - a.wagered);
+  return list.map((r, i) => ({ ...r, rank: i + 1 }));
+}
+/** The weekly board of the browser-only demo. Its other players are simulated, and the board says so. */
+export function demoWeek(now: number = Date.now()): WeeklyBoard {
+  const start = weekStart(now), top = demoRows(start, now), mine = top.find(r => r.me);
+  return { startsAt: start, endsAt: start + WEEK, top, me: mine ? { rank: mine.rank, wagered: mine.wagered } : null, players: top.length,
+    last: demoRows(start - WEEK, start - 1).slice(0, 3), prizes: [], simulated: true };
+}
