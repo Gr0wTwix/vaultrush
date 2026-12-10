@@ -77,7 +77,8 @@ afterAll(async () => { await db?.close(); });
 
 describe('chat messages', () => {
   it('another player\'s rows cannot be read from the table: no account ids, no moderator ids, nothing of a removed message', async () => {
-    const rows = await read(P2, `select id, user_id, removed_by, meta from public.chat_messages order by id`);
+    const rows = await read(P2, `select id, user_id, meta from public.chat_messages order by id`);
+    await expect(read(P2, `select removed_by from public.chat_messages`)).rejects.toThrow('permission denied');
     expect(rows.every(r => r.user_id === P2)).toBe(true);
     expect(rows.map(r => r.id)).not.toContain(hello);
     expect(rows.map(r => r.id)).not.toContain(spam);
@@ -85,8 +86,12 @@ describe('chat messages', () => {
     expect(await read(P2, `select 1 from public.chat_messages where user_id = $1`, [P1])).toHaveLength(0);
   });
   it('a player still reads their own messages from the table', async () => {
-    const mine = await read(P1, `select id, user_id from public.chat_messages order by id`);
+    const mine = await read(P1, `select id, user_id, display_name, body, created_at, is_staff, removed_at, kind, meta from public.chat_messages order by id`);
     expect(mine.map(r => r.id)).toEqual([hello, spam, drop]);
+  });
+  it('but not which moderator removed one of them: that column is closed to players', async () => {
+    await expect(read(P1, `select removed_by from public.chat_messages where id = $1`, [spam])).rejects.toThrow('permission denied');
+    await expect(read(P1, `select * from public.chat_messages where id = $1`, [spam])).rejects.toThrow('permission denied');
   });
   it('everyone reads the room through public_chat: names and text, no account ids, and a removed message is empty', async () => {
     for (const who of [P2, null]) {
@@ -145,6 +150,7 @@ describe('round bets', () => {
 describe('0039 itself', () => {
   it('can be run a second time without changing anything', async () => {
     const snap = async () => ({
+      cols: await sql(`select column_name from information_schema.column_privileges where table_schema = 'public' and table_name = 'chat_messages' and grantee = 'authenticated' and privilege_type = 'SELECT' order by 1`),
       pol: await sql(`select tablename, policyname, cmd, roles::text, qual, with_check from pg_policies where schemaname = 'public' order by 1, 2`),
       idx: await sql(`select indexname from pg_indexes where schemaname = 'public' and tablename in ('chat_messages', 'round_bets') order by 1`),
     });

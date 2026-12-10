@@ -246,6 +246,17 @@ describe('a refunded stake', () => {
     expect(claimed + e.instant, 'what was claimed is owed by the pool, so five rounds of stake-claim-refund add up to nothing').toBeCloseTo(0, 2);
     await fails(rpc(p, 'claim_rakeback', ['instant']), 'nothing_to_claim');
   });
+  it('still goes through if the reward settings row is missing (the coins come back; there is no rate to take rakeback back with)', async () => {
+    const p = await player(1000);
+    const f = await rpc(p, 'create_live_coinflip', ['bolt', 400]);
+    const saved = (await sql(`select * from public.reward_settings where id = 1`))[0];
+    await sql(`delete from public.reward_settings where id = 1`);
+    try {
+      await rpc(p, 'cancel_live_coinflip', [f.id]);
+      expect(await bal(p)).toBe(1000);
+      expect((await earned(p)).wagered).toBe(0);
+    } finally { await sql(`insert into public.reward_settings select (jsonb_populate_record(null::public.reward_settings, $1::jsonb)).*`, [JSON.stringify(saved)]); }
+  });
   it('a stake that is played still counts in full', async () => {
     const p = await player(1000);
     const g = await rpc(p, 'mines_start', [400, 25, 3]);

@@ -21,14 +21,16 @@ on conflict (name) do nothing;
 
 -- ============================ 1. the seed stays secret while a game uses it ======================================================
 -- Mines is the only game that keeps a draw open between two requests (mines_games.seed_id); every other game draws and settles in one step.
+-- The order matters when a rotation and a new game arrive together: the seed row is locked first (a new game needs the same lock to draw its
+-- mines, in fair_draw), and only then is the open game looked for. Whichever of the two came first, the seed of an open game is never shown.
 create or replace function public.rotate_seed() returns jsonb language plpgsql security definer set search_path = public, extensions, pg_temp as $$
 declare uid uuid := auth.uid(); s public.seed_pairs;
 begin
   if uid is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
   perform public.mines_settle_stale(uid);
-  if exists (select 1 from public.mines_games where user_id = uid and status = 'active') then raise exception 'game_in_progress'; end if;
   select * into s from public.seed_pairs where user_id = uid and status = 'active' for update;
   if not found then raise exception 'no_account'; end if;
+  if exists (select 1 from public.mines_games where user_id = uid and status = 'active') then raise exception 'game_in_progress'; end if;
   update public.seed_pairs set status = 'revealed', revealed_at = now() where id = s.id;
   update public.seed_pairs set status = 'active' where user_id = uid and status = 'next';
   perform public.new_seed_pair(uid, 'next');
@@ -79,8 +81,9 @@ begin
   insert into public.ledger (user_id, kind, amount, balance_after, bet_id) values (p_uid, p_kind, p_amount, bal, p_bet);
   if p_kind = 'refund' then
     s := public.rs();
-    update public.player_rewards set rb_instant = rb_instant - p_amount * s.rb_instant, rb_daily = rb_daily - p_amount * s.rb_daily, rb_weekly = rb_weekly - p_amount * s.rb_weekly
-     where user_id = p_uid;
+    update public.player_rewards set rb_instant = rb_instant - p_amount * coalesce(s.rb_instant, 0), rb_daily = rb_daily - p_amount * coalesce(s.rb_daily, 0),
+           rb_weekly = rb_weekly - p_amount * coalesce(s.rb_weekly, 0)
+     where user_id = p_uid;                                                -- a refund must never fail because a rate is missing
   end if;
   return bal;
 end $$;
