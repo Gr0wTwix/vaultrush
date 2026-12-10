@@ -294,6 +294,15 @@ describe('the three-step sign-in', () => {
     expect(root.textContent).toMatch(/not configured/i);
   });
 
+  it('shows the Vaultrush logo with the ADMIN tag, on the sign-in card and in the panel', async () => {
+    await start(fake({ user: null }));
+    const logo = q('.gate-card .brand img') as HTMLImageElement;
+    expect(logo.getAttribute('alt')).toBe('Vaultrush');
+    expect(logo.getAttribute('src')).toMatch(/^data:image\/svg\+xml|logo-white/);          // a small file: the build inlines it
+    expect(logo.getAttribute('width')).toBeTruthy(); expect(logo.getAttribute('height')).toBeTruthy();   // its place is kept before the file arrives
+    expect(q('.gate-card .brand .tag').textContent).toBe('ADMIN');
+  });
+
   it('step 1: signed out shows only the Steam button', async () => {
     const f = fake({ user: null }); await start(f);
     expect(root.textContent).toContain('Staff sign-in');

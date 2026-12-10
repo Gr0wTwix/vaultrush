@@ -43,10 +43,28 @@ describe('vercel.admin.json', () => {
   });
 
   it('never caches the page itself', () => {
-    const page = cfg.headers.find(h => h.source !== '/(.*)')!;
+    const page = cfg.headers.find(h => h.source.includes('index.html'))!;
     expect(page.headers).toEqual([{ key: 'Cache-Control', value: 'no-store' }]);
     expect(new RegExp(`^${page.source}$`).test('/')).toBe(true);
     expect(new RegExp(`^${page.source}$`).test('/index.html')).toBe(true);
+  });
+});
+
+describe('the admin site\'s fingerprinted build files', () => {
+  const vite = read('vite.admin.config.ts');
+  const dir = /assetsDir:\s*'([^']+)'/.exec(vite)?.[1] ?? '';
+  it('go to the same folder name as the game site\'s, cached for a year as immutable, and nothing else is', () => {
+    expect(dir).toBe(/assetsDir:\s*'([^']+)'/.exec(read('vite.config.ts'))?.[1]);
+    expect(dir).toMatch(/^[a-z]+$/);
+    const long = cfg.headers.filter(h => h.headers.some(x => /max-age=\d{5,}|immutable/.test(x.value)));
+    expect(long).toHaveLength(1);
+    expect(long[0]!.source).toBe(`/${dir}/(.*)`);
+    expect(long[0]!.headers).toEqual([{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]);
+    expect(new RegExp(`^${long[0]!.source}$`).test(`/${dir}/index-AbC123.js`)).toBe(true);
+    for (const p of ['/', '/index.html', '/favicon.svg', '/brand/wordmark-dark.svg']) expect(new RegExp(`^${long[0]!.source}$`).test(p), p).toBe(false);
+  });
+  it('ships no source maps', () => {
+    expect(vite).toMatch(/sourcemap:\s*false/);
   });
 });
 
@@ -55,6 +73,19 @@ describe('the admin page and code', () => {
     const html = read('admin/index.html');
     expect(html).toMatch(/name="robots" content="noindex, nofollow"/); expect(html).toMatch(/name="referrer" content="no-referrer"/);
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/);                                    // no inline script that the policy would block
+  });
+
+  it('carries the brand: the tab icon and the logo from brand-kit, and the two site fonts bundled with the build (no font host)', () => {
+    const html = read('admin/index.html');
+    expect(html).toMatch(/<link rel="icon" href="\.\.\/brand-kit\/app-mark\.svg" type="image\/svg\+xml">/);
+    expect(html).not.toMatch(/rel="icon" href="data:,"/);
+    const main = read('src/admin/main.ts');
+    expect(main).toContain("import '@fontsource-variable/oxanium';"); expect(main).toContain("import '@fontsource-variable/inter';");
+    const css = read('src/admin/admin.css');
+    expect(css).toMatch(/--body:\s*'Inter Variable'/); expect(css).toMatch(/--display:\s*'Oxanium Variable'/);
+    expect(read('src/admin/app.ts')).toContain("brand-kit/logo-white.svg");
+    expect(csp['font-src']).toEqual(["'self'"]);
+    expect(csp['img-src']).toEqual(["'self'", 'data:']);                                   // small pictures are inlined by the build as data: addresses
   });
 
   it('holds no service key, secret or other host', () => {

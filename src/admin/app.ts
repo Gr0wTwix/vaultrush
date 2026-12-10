@@ -2,9 +2,13 @@
 // The page never decides who is allowed in: it asks the database (admin_status) and shows the step that is missing. Every action is
 // checked again by the database on each call.
 import type { AdminApi, Status } from './api.js';
+import logoUrl from '../../brand-kit/logo-white.svg';             // the wordmark for dark backgrounds (341 x 64)
 import { errorText } from './api.js';
 import { $, $$, esc, mmss, toast } from './dom.js';
 import { PAGES, ROADMAP, type PageCtx } from './pages.js';
+
+/** The logo with the ADMIN tag: the sign-in card and the panel's side bar. The tag is what tells this site from the game site at a glance. */
+const BRAND = `<div class="brand"><img src="${logoUrl}" alt="Vaultrush" width="150" height="28"> <span class="tag">ADMIN</span></div>`;
 
 const IDLE_TOUCH_MS = 60_000, ACTIVE_WINDOW_MS = 5 * 60_000;
 
@@ -21,7 +25,7 @@ export async function boot(root: HTMLElement, api: AdminApi): Promise<AdminApp> 
 
   const card = (title: string, body: string, extra = ''): void => {
     screen = '';
-    root.innerHTML = `<div class="gate"><div class="gate-card"><div class="brand">VAULT<b>RUSH</b> <span class="tag">ADMIN</span></div><h1>${esc(title)}</h1>${body}${extra}</div></div><div id="toasts" role="status" aria-live="polite"></div>`;
+    root.innerHTML = `<div class="gate"><div class="gate-card">${BRAND}<h1>${esc(title)}</h1>${body}${extra}</div></div><div id="toasts" role="status" aria-live="polite"></div>`;
   };
   const steps = (n: number): string => `<ol class="steps" aria-label="Sign-in steps">${['Steam', 'Authenticator', 'Admin password'].map((s, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'now' : ''}">${i + 1}. ${s}</li>`).join('')}</ol>`;
   const signOutBtn = '<p class="center"><button class="link" id="signout">Sign out</button></p>';
@@ -115,7 +119,7 @@ export async function boot(root: HTMLElement, api: AdminApi): Promise<AdminApp> 
     screen = 'panel';
     const here = currentPage(); shown = here;
     const visible = Object.entries(PAGES).filter(([, p]) => !p.perm || perms.includes(p.perm));
-    root.innerHTML = `<div class="shell"><aside class="side" aria-label="Admin sections"><div class="brand">VAULT<b>RUSH</b> <span class="tag">ADMIN</span></div>
+    root.innerHTML = `<div class="shell"><aside class="side" aria-label="Admin sections">${BRAND}
         <nav>${visible.map(([k, p]) => `<a href="#/${k}" class="${k === here ? 'on' : ''}" ${k === here ? 'aria-current="page"' : ''}>${esc(p.title)}</a>`).join('')}</nav>
         <div class="side-foot"><span class="tag role" id="roleTag">${esc(status?.label ?? '')}</span><span class="muted small">Session <b id="timer">--:--</b></span>
           <button class="btn ghost block" id="lockBtn">Lock now</button><button class="btn ghost block" id="outBtn">Sign out</button></div></aside>

@@ -98,7 +98,8 @@ supabase/
   functions/close-login      finishes account deletion (scrambles the e-mail, removes the sign-in's metadata, bans the login)
   functions/_shared          Steam OpenID verification and name/avatar parsing (unit-tested)
 tests/               fairness, SQL (PGlite, every migration), the wallet and every game, the catalogue, the operator alerts, RNG, KYC, AML, accounts, sign-up, Steam, avatar, state, legal pages, the reel
-public/assets/       case pictures (cases/<case id>.webp) and the home page pictures (home/)
+public/assets/       case pictures (cases/<case id>.webp) and the home page pictures (home/): fixed names, never cached for long
+(build) immutable/   where the build writes its fingerprinted scripts, styles and fonts (assetsDir); cached for a year by vercel.json
 public/catalogue/    the whole CS2 catalogue as static files (generated)
 public/brand/        the logo (logo-dark.svg), the wordmark without the V (wordmark-dark.svg), the V mark alone (mark.svg) and the link-preview picture (social-card.jpg)
 public/favicon.*, apple-touch-icon.png, icon-192/512.png, site.webmanifest   browser tab, home-screen and app icons

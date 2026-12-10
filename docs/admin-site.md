@@ -261,7 +261,7 @@ Steps 2 and 3 are re-checked on **every** admin call in the database (`admin_gua
 | Command | Use |
 |---|---|
 | `npm run dev:admin` | Admin site at http://localhost:5174 (reads the same `.env`) |
-| `npm run build:admin` | Builds to `dist-admin/` (about 32 KB of its own code plus the shared database client) |
+| `npm run build:admin` | Builds to `dist-admin/` (about 32 KB of its own code plus the shared database client; the two site fonts are bundled, and the logo and tab icon come from `brand-kit/`) |
 
 ## Deploying it as its own site
 

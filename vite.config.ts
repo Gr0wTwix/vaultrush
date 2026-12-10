@@ -21,7 +21,10 @@ export default defineConfig({
   plugins: [siteOrigin()],
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // Build files (scripts, styles, fonts) carry a fingerprint in their name and go to a folder of their own, away from public/assets (pictures
+    // with fixed names). vercel.json caches exactly this folder for a year; tests/security-headers.test.ts keeps the two in step.
+    assetsDir: 'immutable',
+    sourcemap: false,                                                    // nothing for visitors in them; the repository is the readable source
     chunkSizeWarningLimit: 600,
   },
   server: { port: 5173, strictPort: true },

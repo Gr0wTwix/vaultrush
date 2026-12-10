@@ -1,13 +1,14 @@
 /* Styles for the separate admin site. Dark theme, high contrast, keyboard-friendly (visible focus on everything), works from phone width. */
 :root { --bg: #0b0f1a; --panel: #121829; --panel2: #1a2238; --line: #263150; --text: #e8edf9; --muted: #98a3c0; --accent: #c6ff3d; --ink: #0b0f1a; --red: #ff6b7a; --amber: #ffc53d; --green: #4de39b;
-  --body: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; --display: Oxanium, Inter, system-ui, sans-serif; color-scheme: dark; }
+  --body: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; --display: 'Oxanium Variable', Oxanium, 'Inter Variable', Inter, system-ui, sans-serif; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 15px/1.5 var(--body); }
 h1 { font: 800 24px var(--display); margin: 0 0 14px; } h2 { font: 800 17px var(--display); margin: 22px 0 8px; } h3 { margin: 0 0 8px; }
 a { color: var(--accent); } code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-size: 12.5px; }
 .muted { color: var(--muted); } .small { font-size: 12.5px; } .center { text-align: center; } .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.brand { font: 800 20px var(--display); letter-spacing: .05em; } .brand b { color: var(--accent); }
+.brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 800 20px var(--display); letter-spacing: .05em; } .brand b { color: var(--accent); }
+.brand img { display: block; width: 150px; height: auto; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); font: 700 11px var(--display); letter-spacing: .12em; color: var(--accent); vertical-align: middle; }
 .tag.role { color: var(--text); letter-spacing: .04em; }
 

@@ -15,7 +15,7 @@ How to run, test, set up and deploy Vaultrush.
 | `npm run dev:admin` | The separate admin site at http://localhost:5174 |
 | `npm run build:admin` | Build the admin site to `dist-admin/` |
 
-CI (`.github/workflows/ci.yml`) runs the type-check, tests, build and page checks on pushes to **every branch** and on pull requests; a newer push to the same branch cancels the run still going. Look at the results with `gh run list`.
+CI (`.github/workflows/ci.yml`) runs the type-check, tests, the game build, the admin build and page checks on pushes to **every branch** and on pull requests; a newer push to the same branch cancels the run still going. Look at the results with `gh run list`.
 
 Tests always run **without** a backend, whatever is in `.env`: `vite.config.ts` blanks the three variables for the test run.
 
@@ -81,11 +81,13 @@ The database file is `supabase/migrations/0016_ops_events.sql`; the setup, secur
 | `docker compose --profile tunnel up -d` | Start n8n, the gate and the ngrok tunnel (needs `n8n/.env`, copied from `n8n/.env.example`) |
 | `docker compose --profile tunnel down` | Stop them (workflows and credentials stay in a Docker volume) |
 | `docker compose logs n8n --tail 50` | See what n8n is doing |
-| `docker compose pull` then `up -d` | Update n8n (after changing the pinned version in `docker-compose.yml` and testing the workflows) |
+| `docker compose pull` then `up -d` | Update n8n, the Caddy gate or ngrok (after changing the pinned version in `docker-compose.yml` and testing the workflows) |
 
 `n8n/.env` holds the n8n encryption key and the ngrok token: it is gitignored, never commit it, and keep a copy somewhere safe (without the key n8n cannot read its saved credentials). Alerts only arrive while the PC and Docker are running.
 
 ## Replacing pictures
+
+**What browsers keep, and for how long.** The build writes its own files (scripts, styles, fonts) to `immutable/`, each with a fingerprint in its name (`index-AbC123.js`), and `vercel.json` / `vercel.admin.json` send `Cache-Control: public, max-age=31536000, immutable` for that folder only: a changed file has a new name, so the old one can be kept for a year. Pages and every file with a fixed name (the pictures under `/assets/`, `/catalogue/`, `/brand/`, the icons) get no such header and are checked again on each visit, which is why replacing a picture under the same name works. `tests/security-headers.test.ts` and `tests/admin-deploy.test.ts` keep the folder name in the build settings and in the two header files in step. Neither build ships source maps.
 
 Case pictures: `public/assets/cases/<case id>.webp`, 640 x 640, transparent. Home game tiles: `public/assets/home/<name>.webp`, 480 x 340. Replace the file (same name), run the tests, deploy. Details in [architecture.md](architecture.md) (Assets).
 
