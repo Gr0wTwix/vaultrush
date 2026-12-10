@@ -31,9 +31,10 @@ import * as rewards from '../src/views/rewards.js';
 const ME = 'user-1';
 /** A tiny server: one account. Snapshot shape = wallet_me(). */
 const acct = { balance: 100, wagered: 0, won: 0, inv: [] as { uid: string; id: string; at: number }[], promos: [] as string[], faucetAt: null as number | null };
+const pools = { rb_instant: 1.5, rb_daily: 1, rb_weekly: 0.5 };
 const snapshot = (inv = true) => ({
   balance: acct.balance, wagered: acct.wagered, won: acct.won, xp: Math.round(acct.wagered * 10), now: Date.now(), inventory: inv ? acct.inv : null,
-  rewards: { rb_instant: 1.5, rb_daily: 1, rb_weekly: 0.5, last_daily: null, last_weekly: null, calendar_streak: 2, calendar_last: '2026-11-20', promos: acct.promos, keys_used: [10], faucet_at: acct.faucetAt, welcome_at: null, daily_case_at: null },
+  rewards: { ...pools, last_daily: null, last_weekly: null, calendar_streak: 2, calendar_last: '2026-11-20', promos: acct.promos, keys_used: [10], faucet_at: acct.faucetAt, welcome_at: null, daily_case_at: null },
 });
 let uidSeq = 0;
 const give = (id: string) => { const e = { uid: `u${++uidSeq}`, id, at: Date.now() }; acct.inv.unshift(e); return e; };
@@ -76,6 +77,13 @@ describe('switching the server wallet on', () => {
     expect(state.rakeback).toMatchObject({ instant: 1.5, daily: 1, weekly: 0.5 }); expect(state.calendar).toEqual({ streak: 2, last: '2026-11-20' });
     expect(state.promos).toEqual(['VAULT10']); expect(state.keysUsed).toEqual([10]); expect(state.lastClaim).toBeGreaterThan(Date.now() - 120_000); expect(state.welcomeLeft).toBe(1);
     expect(seen).toEqual([true]); off();
+  });
+  it('shows a rakeback pool that is owed (below zero after a refunded stake, migration 0038) as nothing to claim', async () => {
+    Object.assign(pools, { rb_instant: -4, rb_daily: -0.01, rb_weekly: 0.5 });
+    try {
+      await initWallet(ME);
+      expect(state.rakeback).toMatchObject({ instant: 0, daily: 0, weekly: 0.5 });
+    } finally { Object.assign(pools, { rb_instant: 1.5, rb_daily: 1, rb_weekly: 0.5 }); }
   });
   it('stays in browser mode when the database has no server wallet yet', async () => {
     srv.handlers['wallet_ready'] = () => { throw new Error('function not found'); };

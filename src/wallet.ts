@@ -85,7 +85,9 @@ export function applySnapshot(s: Snapshot, balanceToo = true): void {
   if (balanceToo) { serverBalance = round2(Number(s.balance)); }
   state.stats.wagered = Number(s.wagered); state.stats.won = Number(s.won); state.xp = Number(s.xp);
   const r = s.rewards;
-  state.rakeback = { instant: Number(r.rb_instant), daily: Number(r.rb_daily), weekly: Number(r.rb_weekly), lastDaily: local(r.last_daily), lastWeekly: local(r.last_weekly) };
+  // A pool can be below zero: rakeback claimed for a stake that was refunded afterwards is owed (0038). The page shows that as nothing to claim.
+  const pool = (v: number): number => Math.max(0, Number(v));
+  state.rakeback = { instant: pool(r.rb_instant), daily: pool(r.rb_daily), weekly: pool(r.rb_weekly), lastDaily: local(r.last_daily), lastWeekly: local(r.last_weekly) };
   state.calendar = { streak: r.calendar_streak, last: r.calendar_last ?? '' };
   state.promos = [...r.promos]; state.keysUsed = [...r.keys_used];
   state.welcomeLeft = r.welcome_at ? 0 : 1; state.lastDailyCase = local(r.daily_case_at); state.lastClaim = local(r.faucet_at);

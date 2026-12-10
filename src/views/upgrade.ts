@@ -1,6 +1,6 @@
 import { ITEMS, ITEM, RARITY, RARITY_ORDER, itemOf, itemName, CATALOGUE_TOTAL } from '../data.js';
 import { ensureItems, queryItems, cheapestAtLeast } from '../catalogue.js';
-import { state, debit, addItems, removeItems, round2, debitError, handoff, on } from '../state.js';
+import { state, debit, addItems, removeItems, round2, debitError, stakeBlockReason, handoff, on } from '../state.js';
 import { bet, upgradeChance, annotate, HOUSE, UPGRADE_MAX } from '../fair.js';
 import { pushBet, pushDrop } from '../feed.js';
 import { sleep, wireAmount, $, $$, fmt, money, itemCard, toast, icon, coin, confetti, avatar, esc, itemArt } from '../ui.js';
@@ -189,6 +189,8 @@ export function render(el) {
   const runUpgrade = async (keep: boolean): Promise<boolean | null> => {
     const sv = stakeValue();
     if (busy || !(sv > 0) || !target) return null;
+    const blocked = stakeBlockReason(sv);                              // self-exclusion, breaks and limits count for the whole stake, items included
+    if (blocked) { toast(blocked, 'error'); return null; }
     if (coins > 0 && !debit(coins)) { toast(debitError(coins), 'error'); return null; }
     busy = true; drawStage();
     const uids = [...sel];
